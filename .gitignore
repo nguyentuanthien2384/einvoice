@@ -1,0 +1,95 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.pnp.*
+.yarn/*
+
+# Compiled & Build outputs
+dist/
+**/dist/
+build/
+tmp/
+.tmp/
+temp/
+out-tsc/
+*.tsbuildinfo
+.swc/
+.eslintcache
+
+# Nx cache & runtime data
+.nx/
+
+# Environment variables & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+
+# Logs & Debug
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+libpeerconnection.log
+testem.log
+
+# Docker volumes & Local databases
+docker/docker_data/
+docker/**/docker_data/
+*.sqlite
+*.sqlite3
+*.db
+dump.rdb
+
+# Uploads & Heavy archives
+uploads/
+*.tgz
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# IDEs and Editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# AI / Editor generated rules
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+# Misc & OS System Files
+.sass-cache/
+connect.lock
+typings/
+config.bat
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
