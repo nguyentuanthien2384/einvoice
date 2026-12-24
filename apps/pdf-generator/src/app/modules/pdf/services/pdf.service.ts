@@ -17,10 +17,36 @@ export class PdfService {
     return ejs.renderFile(fullPath, data);
   }
 
+  private resolveExecutablePath(): string | undefined {
+    if (process.env['PUPPETEER_EXECUTABLE_PATH'] && fs.existsSync(process.env['PUPPETEER_EXECUTABLE_PATH'])) {
+      return process.env['PUPPETEER_EXECUTABLE_PATH'];
+    }
+
+    try {
+      const bundledPath = puppeteer.executablePath();
+      if (bundledPath && fs.existsSync(bundledPath)) {
+        return bundledPath;
+      }
+    } catch {
+      // Fall back to system browsers below
+    }
+
+    const candidates = [
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      '/usr/bin/google-chrome',
+      '/usr/bin/chromium-browser',
+    ];
+
+    return candidates.find((candidate) => fs.existsSync(candidate));
+  }
+
   async generatePdfFromHtml(html: string): Promise<Uint8Array<ArrayBufferLike>> {
+    const executablePath = this.resolveExecutablePath();
     const browser = await puppeteer.launch({
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      ...(executablePath ? { executablePath } : {}),
     });
 
     const page = await browser.newPage();
