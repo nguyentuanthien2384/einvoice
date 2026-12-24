@@ -1,5 +1,5 @@
 import { UploadFileTcpReq } from '@common/interfaces/tcp/media';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { CloudinaryService } from '../../cloudinary/services/cloudinary.service';
 
 @Injectable()
