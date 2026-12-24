@@ -123,6 +123,7 @@ graph TB
 ### 🎯 Các Microservices Chính
 
 #### 1️⃣ **BFF (Backend For Frontend)**
+
 - **Vai trò**: API Gateway, điểm truy cập REST duy nhất cho client và webhook bên ngoài
 - **Port**: `3300`
 - **Chức năng**:
@@ -131,6 +132,7 @@ graph TB
   - Rate limiting với Redis, xử lý Stripe Webhooks & Health Check
 
 #### 2️⃣ **Invoice Service**
+
 - **Vai trò**: Quản lý nghiệp vụ hóa đơn điện tử & thanh toán
 - **Port**: `3001` (HTTP), `3201` (TCP)
 - **Chức năng**:
@@ -139,6 +141,7 @@ graph TB
   - Phát sự kiện bất đồng bộ qua Apache Kafka khi gửi hóa đơn
 
 #### 3️⃣ **Product Service**
+
 - **Vai trò**: Quản lý danh mục sản phẩm/dịch vụ
 - **Port**: `3002` (HTTP), `3202` (TCP)
 - **Chức năng**:
@@ -146,6 +149,7 @@ graph TB
   - Bao gồm Unit Tests và Integration Tests với Testcontainers
 
 #### 4️⃣ **User Access Service**
+
 - **Vai trò**: Quản lý thông tin người dùng và vai trò (RBAC)
 - **Port**: `3003` (HTTP), `3203` (TCP), `5101` (gRPC)
 - **Chức năng**:
@@ -153,6 +157,7 @@ graph TB
   - Lưu trữ hồ sơ người dùng và phân quyền trên MongoDB
 
 #### 5️⃣ **Authorizer Service**
+
 - **Vai trò**: Xác thực và kiểm tra quyền truy cập tập trung
 - **Port**: `3004` (HTTP), `3204` (TCP), `5100` (gRPC)
 - **Chức năng**:
@@ -160,18 +165,21 @@ graph TB
   - Tích hợp Keycloak Admin/Token API và bộ nhớ đệm Redis
 
 #### 6️⃣ **PDF Generator Service**
+
 - **Vai trò**: Kết xuất hóa đơn định dạng PDF
 - **Port**: `3005` (HTTP), `3205` (TCP)
 - **Chức năng**:
   - Render HTML từ EJS template và xuất PDF bằng Puppeteer
 
 #### 7️⃣ **Media Service**
+
 - **Vai trò**: Lưu trữ và quản lý tệp tin/chứng từ
 - **Port**: `3006` (HTTP), `3206` (TCP)
 - **Chức năng**:
   - Upload và quản lý tài nguyên trên Cloudinary
 
 #### 8️⃣ **Mail Service**
+
 - **Vai trò**: Gửi email thông báo hóa đơn và liên kết thanh toán
 - **Port**: `3007` (HTTP)
 - **Chức năng**:
@@ -182,19 +190,23 @@ graph TB
 ## 🛠️ Tech Stack
 
 ### Backend & Giao Tiếp
+
 - **Framework**: NestJS 11, TypeScript 5.8, Express 5, RxJS
 - **Giao thức nội bộ**: TCP, gRPC (`@grpc/grpc-js`, Protobuf), Apache Kafka (`kafkajs`)
 - **Monorepo**: Nx Workspace 21.4, pnpm, Webpack
 
 ### Cơ Sở Dữ Liệu & Bảo Mật
+
 - **Databases**: PostgreSQL (TypeORM), MongoDB (Mongoose), Redis (`cache-manager`, `@keyv/redis`)
 - **Identity & Auth**: Keycloak 25.0, JWT (`jsonwebtoken`, `jwks-rsa`), RBAC Guards
 
 ### Dịch Vụ Tích Hợp
+
 - **Thanh toán**: Stripe Checkout & Webhooks
 - **Lưu trữ & Xuất bản**: Cloudinary, Puppeteer, EJS, Nodemailer
 
 ### Observability & Kiểm Thử
+
 - **Logging**: Pino (`nestjs-pino`, `pino-loki`), Promtail, Grafana Loki
 - **Metrics**: Prometheus (`@willsoto/nestjs-prometheus`, `prom-client`), Grafana
 - **Tracing**: OpenTelemetry (`@opentelemetry/sdk-node`), Grafana Tempo
@@ -272,12 +284,13 @@ pnpm docker:start:provider
 ```
 
 Lệnh trên sẽ khởi chạy các container hạ tầng:
+
 - **MongoDB** (`27017`), **PostgreSQL** (`5432`, **pgAdmin** `5050`), **Redis** (`6379`, **Redis Insight** `5540`)
 - **Apache Kafka** (`9092`, `29092`)
 - **Keycloak** (`8180`)
 - **Grafana** (`3000`), **Prometheus** (`9090`), **Loki** (`3100`), **Tempo** (`3200`, `4317`, `4318`)
 
-*(Tùy chọn)* Khởi tạo dữ liệu quyền (`role`) mặc định cho MongoDB:
+_(Tùy chọn)_ Khởi tạo dữ liệu quyền (`role`) mặc định cho MongoDB:
 
 ```bash
 node tools/seed.js apps/user-access/src/seeder migrate
@@ -301,15 +314,15 @@ pnpm dev-lite
 
 ## 📊 Cổng Dịch Vụ & Giám Sát
 
-| Dịch vụ | Địa chỉ | Thông tin đăng nhập mặc định |
-| :--- | :--- | :--- |
-| **BFF REST API** | `http://localhost:3300/api/v1` | Bearer JWT |
-| **Swagger UI** | `http://localhost:3300/api/v1/docs` | - |
-| **Grafana** | `http://localhost:3000` | `admin` / `admin` |
-| **Prometheus** | `http://localhost:9090` | - |
-| **Keycloak** | `http://localhost:8180` | `admin` / `admin` |
-| **pgAdmin** | `http://localhost:5050` | `admin@admin.com` / `admin` |
-| **Redis Insight** | `http://localhost:5540` | - |
+| Dịch vụ           | Địa chỉ                             | Thông tin đăng nhập mặc định |
+| :---------------- | :---------------------------------- | :--------------------------- |
+| **BFF REST API**  | `http://localhost:3300/api/v1`      | Bearer JWT                   |
+| **Swagger UI**    | `http://localhost:3300/api/v1/docs` | -                            |
+| **Grafana**       | `http://localhost:3000`             | `admin` / `admin`            |
+| **Prometheus**    | `http://localhost:9090`             | -                            |
+| **Keycloak**      | `http://localhost:8180`             | `admin` / `admin`            |
+| **pgAdmin**       | `http://localhost:5050`             | `admin@admin.com` / `admin`  |
+| **Redis Insight** | `http://localhost:5540`             | -                            |
 
 ---
 
@@ -317,15 +330,16 @@ pnpm dev-lite
 
 ```text
 GET    /api/v1/docs              # Tài liệu OpenAPI / Swagger
-GET    /api/v1/health            # Kiểm tra trạng thái hệ thống
+GET    /api/v1/health/liveness   # Kiểm tra liveness
+GET    /api/v1/health/readiness  # Kiểm tra readiness các dịch vụ
+GET    /api/v1/health/startup    # Kiểm tra startup
 POST   /api/v1/authorizer/login  # Đăng nhập lấy token
-GET    /api/v1/users             # Quản lý người dùng
-POST   /api/v1/users             # Tạo người dùng mới
-GET    /api/v1/products          # Danh sách sản phẩm
-POST   /api/v1/products          # Tạo sản phẩm mới
-GET    /api/v1/invoices          # Danh sách hóa đơn
-POST   /api/v1/invoices          # Tạo hóa đơn điện tử
-POST   /api/v1/webhooks/stripe   # Nhận sự kiện thanh toán từ Stripe
+POST   /api/v1/user              # Tạo người dùng mới
+GET    /api/v1/product           # Danh sách sản phẩm
+POST   /api/v1/product           # Tạo sản phẩm mới
+POST   /api/v1/invoice           # Tạo hóa đơn điện tử
+POST   /api/v1/invoice/:id/send  # Phát hành & gửi hóa đơn
+POST   /api/v1/webhook/stripe    # Nhận sự kiện thanh toán từ Stripe
 ```
 
 ---
