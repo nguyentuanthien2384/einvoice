@@ -47,7 +47,8 @@
       "dependsOn": ["build"],
       "options": {
         "buildTarget": "media:build",
-        "runBuildTargetDependencies": false
+        "runBuildTargetDependencies": false,
+        "inspect": false
       },
       "configurations": {
         "development": {
