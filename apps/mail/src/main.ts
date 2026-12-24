@@ -29,7 +29,19 @@ async function bootstrap() {
   app.setGlobalPrefix(globalPrefix);
   const port = process.env.MAIL_PORT || 3000;
 
-  await app.startAllMicroservices();
+  const maxRetries = 5;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      await app.startAllMicroservices();
+      break;
+    } catch (error) {
+      if (attempt === maxRetries) {
+        throw error;
+      }
+      Logger.warn(`Kafka microservice start failed (attempt ${attempt}/${maxRetries}), retrying in 2s...`, 'Bootstrap');
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
   await app.listen(port);
   Logger.log(`🚀 Application is running on: http://localhost:${port}/${globalPrefix}`);
 }

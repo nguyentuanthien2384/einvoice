@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TcpClient } from '@common/interfaces/tcp/common/tcp-client.interface';
 import { TCP_SERVICES } from '@common/configuration/tcp.config';
@@ -11,6 +11,8 @@ import { MailService } from './mail.service';
 
 @Injectable()
 export class MailInvoiceService {
+  private readonly logger = new Logger(MailInvoiceService.name);
+
   constructor(
     @Inject(TCP_SERVICES.INVOICE_SERVICE) private readonly invoiceClient: TcpClient,
     private readonly mailTemplateService: MailTemplateService,
@@ -28,12 +30,16 @@ export class MailInvoiceService {
       paymentLink: payload.paymentLink,
     });
 
-    this.mailService.sendMail({
-      html,
-      subject: 'Send Invoice',
-      to: invoice.client.email,
-      attachments: [{ filename: `invoice-${invoice.id}.pdf`, path: invoice.fileUrl }],
-    });
+    try {
+      await this.mailService.sendMail({
+        html,
+        subject: 'Send Invoice',
+        to: invoice.client.email,
+        attachments: [{ filename: `invoice-${invoice.id}.pdf`, path: invoice.fileUrl }],
+      });
+    } catch (error) {
+      this.logger.error(`Failed to send invoice email for invoice ${invoice.id}`, error);
+    }
   }
 
   private getInvoiceById(id: string) {
