@@ -28,10 +28,18 @@ export class ExceptionInterceptor implements NestInterceptor {
       catchError((error) => {
         this.logger.error({ error });
 
-        const durationMs = Date.now() - startTime;
+        const durationMs = startTime ? Date.now() - startTime : 0;
 
         const message = error?.response?.message || error?.message || error || HTTP_MESSAGE.INTERNAL_SERVER_ERROR;
-        const code = error?.code || error.statusCode || error?.response?.statusCode || HttpStatus.INTERNAL_SERVER_ERROR;
+        const rawCode =
+          error?.getStatus?.() ||
+          error?.statusCode ||
+          error?.status ||
+          error?.response?.statusCode ||
+          error?.response?.status ||
+          error?.code;
+        const code =
+          typeof rawCode === 'number' && rawCode >= 100 && rawCode <= 599 ? rawCode : HttpStatus.INTERNAL_SERVER_ERROR;
 
         const response = error.getResponse ? error.getResponse() : error.response;
         const data = response ? { ...response } : null;
