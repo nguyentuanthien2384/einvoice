@@ -8,7 +8,7 @@ describe('Invoice E2E (HTTP)', () => {
   beforeAll(async () => {
     const authData = await getAccessToken();
     accessToken = authData.accessToken;
-  });
+  }, 20000);
 
   it('should create an invoice and send it', async () => {
     const createPayload: CreateInvoiceRequestDto = {
