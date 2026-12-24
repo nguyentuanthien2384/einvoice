@@ -6,6 +6,7 @@ import { TcpConfiguration } from '@common/configuration/tcp.config';
 import { MongoConfiguration } from '@common/configuration/mongo.config';
 import { StripeConfiguration } from '@common/configuration/stripe.config';
 import { LogiConfiguration } from '@common/configuration/loki.config';
+import { KafkaConfiguration } from '@common/configuration/kafka.config';
 
 class Configuration extends BaseConfiguration {
   @ValidateNested()
@@ -27,6 +28,10 @@ class Configuration extends BaseConfiguration {
   @ValidateNested()
   @Type(() => LogiConfiguration)
   LOKI_CONFIG = new LogiConfiguration();
+
+  @ValidateNested()
+  @Type(() => KafkaConfiguration)
+  KAFKA_CONFIG = new KafkaConfiguration();
 }
 
 export const CONFIGURATION = new Configuration();
