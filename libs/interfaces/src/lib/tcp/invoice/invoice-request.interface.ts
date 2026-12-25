@@ -1,4 +1,12 @@
-import { CreateInvoiceRequestDto, GetInvoicesQueryDto, UpdateInvoiceRequestDto } from '../../gateway/invoice';
+import {
+  CreateInvoiceDisputeRequestDto,
+  CreateInvoiceFeedbackRequestDto,
+  CreateInvoiceRequestDto,
+  GetInvoiceFeedbacksQueryDto,
+  GetInvoicesQueryDto,
+  ResolveInvoiceDisputeRequestDto,
+  UpdateInvoiceRequestDto,
+} from '../../gateway/invoice';
 
 export type CreateInvoiceTcpRequest = CreateInvoiceRequestDto;
 
@@ -13,3 +21,20 @@ export type SendInvoiceTcpReq = {
   invoiceId: string;
   userId: string;
 };
+
+export type CreateInvoiceDisputeTcpRequest = {
+  lookupToken: string;
+  data: CreateInvoiceDisputeRequestDto;
+};
+
+export type ResolveInvoiceDisputeTcpRequest = {
+  id: string;
+  data: ResolveInvoiceDisputeRequestDto;
+};
+
+export type CreateInvoiceFeedbackTcpRequest = {
+  lookupToken: string;
+  data: CreateInvoiceFeedbackRequestDto;
+};
+
+export type GetInvoiceFeedbacksTcpRequest = GetInvoiceFeedbacksQueryDto;

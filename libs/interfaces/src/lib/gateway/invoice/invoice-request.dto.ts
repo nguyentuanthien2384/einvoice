@@ -5,17 +5,19 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
+import { DISPUTE_STATUS, INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
 
 class ClientRequestDto {
   @ApiProperty()
@@ -157,4 +159,72 @@ export class GetInvoicesQueryDto {
   @IsOptional()
   @IsDateString()
   toDate?: string;
+}
+
+export class CreateInvoiceDisputeRequestDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  reason: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  description?: string;
+
+  @ApiPropertyOptional()
+  @IsEmail()
+  @IsOptional()
+  reporterEmail?: string;
+}
+
+export class ResolveInvoiceDisputeRequestDto {
+  @ApiProperty({ enum: [DISPUTE_STATUS.RESOLVED, DISPUTE_STATUS.REJECTED] })
+  @IsIn([DISPUTE_STATUS.RESOLVED, DISPUTE_STATUS.REJECTED])
+  status: DISPUTE_STATUS.RESOLVED | DISPUTE_STATUS.REJECTED;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  resolutionNote?: string;
+}
+
+export class CreateInvoiceFeedbackRequestDto {
+  @ApiProperty({ minimum: 1, maximum: 5 })
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  rating: number;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  comment?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  reviewerName?: string;
+}
+
+export class GetInvoiceFeedbacksQueryDto {
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
