@@ -12,12 +12,16 @@ export class InvoicePdfService {
     const subtotal = invoice.items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
 
     const data = {
+      invoiceNumber: invoice.invoiceNumber || `#${invoice.id}`,
       client: invoice.client,
       status: invoice.status,
       items: invoice.items,
       vatAmount: invoice.vatAmount,
       totalAmount: invoice.totalAmount,
       subtotal,
+      dueDate: invoice.dueDate,
+      paidAt: invoice.paidAt,
+      notes: invoice.notes,
     };
 
     return this.pdfService.generatePdfFromEjs(templatePath, data);

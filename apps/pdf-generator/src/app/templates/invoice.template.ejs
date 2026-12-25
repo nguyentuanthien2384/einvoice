@@ -59,6 +59,31 @@
         font-weight: bold;
       }
 
+      .status-paid {
+        background-color: #e8f5e9;
+        color: #2e7d32;
+        border-left-color: #2e7d32;
+      }
+
+      .paid-stamp {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 6px 14px;
+        border: 2px solid #2e7d32;
+        color: #2e7d32;
+        font-weight: bold;
+        letter-spacing: 1px;
+        border-radius: 4px;
+      }
+
+      .notes {
+        margin-top: 24px;
+        padding: 12px;
+        background-color: #fafafa;
+        border: 1px solid #e0e0e0;
+        font-size: 13px;
+      }
+
       .footer {
         margin-top: 40px;
         font-size: 12px;
@@ -69,12 +94,27 @@
   </head>
   <body>
     <div class="header">
-      <h1>Invoice</h1>
+      <h1>Invoice <%= typeof invoiceNumber !== 'undefined' && invoiceNumber ? invoiceNumber : '' %></h1>
       <div><strong>Client:</strong> <%= client.name %></div>
       <div><strong>Email:</strong> <%= client.email %></div>
+      <% if (client.taxCode) { %>
+      <div><strong>Tax Code:</strong> <%= client.taxCode %></div>
+      <% } %>
+      <% if (typeof dueDate !== 'undefined' && dueDate) { %>
+      <div><strong>Due Date:</strong> <%= new Date(dueDate).toLocaleDateString('vi-VN') %></div>
+      <% } %>
     </div>
 
-    <div class="status">Status: <%= status %></div>
+    <div class="status <%= status === 'paid' ? 'status-paid' : '' %>">
+      Status: <%= status.toUpperCase() %>
+      <% if (status === 'paid' && typeof paidAt !== 'undefined' && paidAt) { %>
+      — Paid at <%= new Date(paidAt).toLocaleString('vi-VN') %>
+      <% } %>
+    </div>
+
+    <% if (status === 'paid') { %>
+    <div class="paid-stamp">PAID — ĐÃ THANH TOÁN</div>
+    <% } %>
 
     <table>
       <thead>
@@ -100,6 +140,12 @@
       <div><strong>VAT:</strong> $<%= vatAmount.toFixed(2) %></div>
       <div><strong>Total:</strong> <strong>$<%= totalAmount.toFixed(2) %></strong></div>
     </div>
+
+    <% if (typeof notes !== 'undefined' && notes) { %>
+    <div class="notes">
+      <strong>Notes:</strong> <%= notes %>
+    </div>
+    <% } %>
 
     <div class="footer">Thank you for your business!</div>
   </body>
