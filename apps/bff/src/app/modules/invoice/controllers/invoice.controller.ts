@@ -1,11 +1,24 @@
-import { Body, Controller, Inject, Logger, Param, Post } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CreateInvoiceRequestDto, InvoiceResponseDto } from '@common/interfaces/gateway/invoice';
+import { Body, Controller, Delete, Get, Inject, Logger, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  CreateInvoiceRequestDto,
+  GetInvoicesQueryDto,
+  InvoiceListResponseDto,
+  InvoiceResponseDto,
+  UpdateInvoiceRequestDto,
+} from '@common/interfaces/gateway/invoice';
 import { ResponseDto } from '@common/interfaces/gateway/response.interface';
 import { TCP_SERVICES } from '@common/configuration/tcp.config';
 import { TcpClient } from '@common/interfaces/tcp/common/tcp-client.interface';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
-import { CreateInvoiceTcpRequest, InvoiceTcpResponse, SendInvoiceTcpReq } from '@common/interfaces/tcp/invoice';
+import {
+  CreateInvoiceTcpRequest,
+  GetInvoicesTcpRequest,
+  InvoiceListTcpResponse,
+  InvoiceTcpResponse,
+  SendInvoiceTcpReq,
+  UpdateInvoiceTcpRequest,
+} from '@common/interfaces/tcp/invoice';
 import { map } from 'rxjs';
 import { Authorization } from '@common/decorators/authorizer.decorator';
 import { UserData } from '@common/decorators/userData.decorator';
@@ -14,6 +27,7 @@ import { Permissions } from '@common/decorators/permission.decorator';
 import { PERMISSION } from '@common/constants/enum/role.enum';
 
 @ApiTags('Invoice')
+@ApiBearerAuth()
 @Controller('invoice')
 export class InvoiceController {
   constructor(@Inject(TCP_SERVICES.INVOICE_SERVICE) private readonly invoiceClient: TcpClient) {}
@@ -22,12 +36,70 @@ export class InvoiceController {
   @ApiOkResponse({ type: ResponseDto<InvoiceResponseDto> })
   @ApiOperation({ summary: 'Create a new invoice' })
   @Authorization({ secured: true })
-  @Permissions([PERMISSION.INVOICE_CREATE, PERMISSION.INVOICE_GET_BY_ID])
+  @Permissions([PERMISSION.INVOICE_CREATE])
   create(@Body() body: CreateInvoiceRequestDto, @UserData() userData: AuthorizedMetadata) {
     Logger.debug('User data', userData);
 
     return this.invoiceClient
       .send<InvoiceTcpResponse, CreateInvoiceTcpRequest>(TCP_REQUEST_MESSAGE.INVOICE.CREATE, body)
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Get()
+  @ApiOkResponse({ type: ResponseDto<InvoiceListResponseDto> })
+  @ApiOperation({ summary: 'Get invoices with pagination and filters' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_GET_ALL])
+  getAll(@Query() query: GetInvoicesQueryDto) {
+    return this.invoiceClient
+      .send<InvoiceListTcpResponse, GetInvoicesTcpRequest>(TCP_REQUEST_MESSAGE.INVOICE.GET_ALL, query)
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ type: ResponseDto<InvoiceResponseDto> })
+  @ApiOperation({ summary: 'Get invoice detail by id' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_GET_BY_ID])
+  getById(@Param('id') id: string) {
+    return this.invoiceClient
+      .send<InvoiceTcpResponse, string>(TCP_REQUEST_MESSAGE.INVOICE.GET_BY_ID, id)
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: ResponseDto<InvoiceResponseDto> })
+  @ApiOperation({ summary: 'Update a draft invoice by id' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_UPDATE])
+  updateById(@Param('id') id: string, @Body() body: UpdateInvoiceRequestDto) {
+    return this.invoiceClient
+      .send<InvoiceTcpResponse, UpdateInvoiceTcpRequest>(TCP_REQUEST_MESSAGE.INVOICE.UPDATE_BY_ID, {
+        id,
+        data: body,
+      })
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Delete(':id')
+  @ApiOkResponse({ type: ResponseDto<string> })
+  @ApiOperation({ summary: 'Delete a draft invoice by id' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_DELETE])
+  deleteById(@Param('id') id: string) {
+    return this.invoiceClient
+      .send<string, string>(TCP_REQUEST_MESSAGE.INVOICE.DELETE_BY_ID, id)
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Post(':id/cancel')
+  @ApiOkResponse({ type: ResponseDto<InvoiceResponseDto> })
+  @ApiOperation({ summary: 'Cancel an unpaid invoice by id' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_UPDATE])
+  cancel(@Param('id') id: string) {
+    return this.invoiceClient
+      .send<InvoiceTcpResponse, string>(TCP_REQUEST_MESSAGE.INVOICE.CANCEL_BY_ID, id)
       .pipe(map((data) => new ResponseDto(data)));
   }
 

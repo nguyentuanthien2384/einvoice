@@ -5,7 +5,7 @@ import { AuthorizerController } from './controllers/authorizer.controller';
 @Module({
   imports: [],
   controllers: [AuthorizerController],
-  providers: [TcpProvider(TCP_SERVICES.AUTHORIZER_SERVICE)],
+  providers: [TcpProvider(TCP_SERVICES.AUTHORIZER_SERVICE), TcpProvider(TCP_SERVICES.USER_ACCESS_SERVICE)],
   exports: [],
 })
 export class AuthorizerModule {}
