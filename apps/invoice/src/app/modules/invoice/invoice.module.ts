@@ -23,6 +23,7 @@ import { QUEUE_SERVICES } from '@common/constants/enum/queue.enum';
   providers: [
     InvoiceService,
     InvoiceRepository,
+    TcpProvider(TCP_SERVICES.PRODUCT_SERVICE),
     TcpProvider(TCP_SERVICES.PDF_GENERATOR_SERVICE),
     TcpProvider(TCP_SERVICES.MEDIA_SERVICE),
   ],

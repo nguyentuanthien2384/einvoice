@@ -1,40 +1,125 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InvoiceRepository } from '../repositories/invoice.repository';
-import { CreateInvoiceTcpRequest, SendInvoiceTcpReq } from '@common/interfaces/tcp/invoice';
-import { createCheckoutSessionMapping, invoiceRequestMapping } from '../mappers';
+import { CreateInvoiceTcpRequest, GetInvoicesTcpRequest, SendInvoiceTcpReq } from '@common/interfaces/tcp/invoice';
+import { UpdateInvoiceRequestDto } from '@common/interfaces/gateway/invoice';
+import { calculateInvoiceTotals, createCheckoutSessionMapping } from '../mappers';
 import { INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
 import { ERROR_CODE } from '@common/constants/enum/error-code.enum';
 import { TCP_SERVICES } from '@common/configuration/tcp.config';
 import { TcpClient } from '@common/interfaces/tcp/common/tcp-client.interface';
-import { Invoice } from '@common/schemas/invoice.schema';
+import { Invoice, Item } from '@common/schemas/invoice.schema';
 import { firstValueFrom, map } from 'rxjs';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
 import { ObjectId } from 'mongodb';
 import { UploadFileTcpReq } from '@common/interfaces/tcp/media';
+import { ProductTcpResponse } from '@common/interfaces/tcp/product';
 import { PaymentService } from '../../payment/services/payment.service';
 import { KafkaService } from '@common/kafka/kafka.service';
-import { InvoiceSentPayload } from '@common/interfaces/queue/invoice';
+import { InvoicePaidPayload, InvoiceSentPayload } from '@common/interfaces/queue/invoice';
 
 @Injectable()
 export class InvoiceService {
+  private readonly logger = new Logger(InvoiceService.name);
+
   constructor(
     private readonly invoiceRepository: InvoiceRepository,
+    @Inject(TCP_SERVICES.PRODUCT_SERVICE) private readonly productClient: TcpClient,
     @Inject(TCP_SERVICES.PDF_GENERATOR_SERVICE) private readonly pdfGeneratorClient: TcpClient,
     @Inject(TCP_SERVICES.MEDIA_SERVICE) private readonly mediaClient: TcpClient,
     private readonly paymentService: PaymentService,
     private readonly kafkaClient: KafkaService,
   ) {}
 
-  create(params: CreateInvoiceTcpRequest) {
-    const input = invoiceRequestMapping(params);
+  async create(params: CreateInvoiceTcpRequest) {
+    const items = await this.resolveItemsFromProducts(params.items);
+    const { vatAmount, totalAmount } = calculateInvoiceTotals(items);
+    const invoiceNumber = await this.invoiceRepository.getNextInvoiceNumber();
 
-    return this.invoiceRepository.create(input);
+    return this.invoiceRepository.create({
+      invoiceNumber,
+      client: params.client,
+      items,
+      vatAmount,
+      totalAmount,
+      dueDate: params.dueDate ? new Date(params.dueDate) : undefined,
+      notes: params.notes,
+    });
+  }
+
+  async getAll(query: GetInvoicesTcpRequest) {
+    await this.invoiceRepository.markOverdueInvoices();
+    return this.invoiceRepository.findAll(query);
+  }
+
+  async getById(id: string) {
+    const invoice = await this.invoiceRepository.getById(id);
+    if (!invoice) {
+      throw new NotFoundException(ERROR_CODE.INVOICE_NOT_FOUND);
+    }
+
+    if (invoice.status === INVOICE_STATUS.SENT && invoice.dueDate && invoice.dueDate < new Date()) {
+      return this.invoiceRepository.updateById(id, { status: INVOICE_STATUS.OVERDUE });
+    }
+
+    return invoice;
+  }
+
+  async updateById(id: string, data: UpdateInvoiceRequestDto) {
+    const invoice = await this.getById(id);
+
+    if (invoice.status !== INVOICE_STATUS.CREATED) {
+      throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_UPDATED);
+    }
+
+    const updateData: Partial<Invoice> = {};
+
+    if (data.client) {
+      updateData.client = data.client;
+    }
+
+    if (data.notes !== undefined) {
+      updateData.notes = data.notes;
+    }
+
+    if (data.dueDate !== undefined) {
+      updateData.dueDate = new Date(data.dueDate);
+    }
+
+    if (data.items) {
+      const items = await this.resolveItemsFromProducts(data.items);
+      const { vatAmount, totalAmount } = calculateInvoiceTotals(items);
+      updateData.items = items;
+      updateData.vatAmount = vatAmount;
+      updateData.totalAmount = totalAmount;
+    }
+
+    return this.invoiceRepository.updateById(id, updateData);
+  }
+
+  async cancelById(id: string) {
+    const invoice = await this.getById(id);
+
+    if (invoice.status === INVOICE_STATUS.PAID || invoice.status === INVOICE_STATUS.CANCELLED) {
+      throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_CANCELLED);
+    }
+
+    return this.invoiceRepository.updateById(id, { status: INVOICE_STATUS.CANCELLED });
+  }
+
+  async deleteById(id: string) {
+    const invoice = await this.getById(id);
+
+    if (invoice.status !== INVOICE_STATUS.CREATED) {
+      throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_DELETED);
+    }
+
+    await this.invoiceRepository.deleteById(id);
   }
 
   async sendById(params: SendInvoiceTcpReq) {
     const { invoiceId, userId } = params;
 
-    const invoice = await this.invoiceRepository.getById(invoiceId);
+    const invoice = await this.getById(invoiceId);
 
     if (invoice.status !== INVOICE_STATUS.CREATED) {
       throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_SENT);
@@ -58,6 +143,47 @@ export class InvoiceService {
     });
   }
 
+  private async resolveItemsFromProducts(rawItems: CreateInvoiceTcpRequest['items']): Promise<Item[]> {
+    const parsedIds = rawItems.map((item) => Number(item.productId));
+    if (parsedIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+      throw new BadRequestException(ERROR_CODE.PRODUCT_NOT_FOUND);
+    }
+
+    const uniqueIds = Array.from(new Set(parsedIds));
+    const products = await this.getProductsByIds(uniqueIds);
+    const productMap = new Map<number, ProductTcpResponse>(products.map((product) => [product.id, product]));
+
+    return rawItems.map((item, idx) => {
+      const product = productMap.get(parsedIds[idx]);
+      if (!product) {
+        throw new NotFoundException(ERROR_CODE.PRODUCT_NOT_FOUND);
+      }
+
+      const unitPrice = product.price;
+      const vatRate = product.vatRate;
+      const subtotal = unitPrice * item.quantity;
+      const vat = Number((subtotal * (vatRate / 100)).toFixed(2));
+      const total = Number((subtotal + vat).toFixed(2));
+
+      return {
+        productId: String(product.id),
+        name: product.name,
+        quantity: item.quantity,
+        unitPrice,
+        vatRate,
+        total,
+      };
+    });
+  }
+
+  getProductsByIds(ids: number[]) {
+    return firstValueFrom(
+      this.productClient
+        .send<ProductTcpResponse[], number[]>(TCP_REQUEST_MESSAGE.PRODUCT.GET_BY_IDS, ids)
+        .pipe(map((data) => data.data || [])),
+    );
+  }
+
   generatorInvoicePdf(data: Invoice) {
     return firstValueFrom(
       this.pdfGeneratorClient
@@ -74,11 +200,32 @@ export class InvoiceService {
     );
   }
 
-  updateInvoicePaid(invoiceId: string) {
-    return this.invoiceRepository.updateById(invoiceId, { status: INVOICE_STATUS.PAID });
-  }
+  async updateInvoicePaid(invoiceId: string) {
+    const invoice = await this.getById(invoiceId);
+    if (invoice.status === INVOICE_STATUS.PAID) {
+      return invoice;
+    }
 
-  getById(id: string) {
-    return this.invoiceRepository.getById(id);
+    let paidInvoice = await this.invoiceRepository.updateById(invoiceId, {
+      status: INVOICE_STATUS.PAID,
+      paidAt: new Date(),
+    });
+
+    try {
+      const receiptBase64 = await this.generatorInvoicePdf(paidInvoice);
+      const receiptUrl = await this.uploadFile({
+        fileBase64: receiptBase64,
+        fileName: `receipt-${invoiceId}`,
+      });
+      paidInvoice = await this.invoiceRepository.updateById(invoiceId, { receiptUrl });
+    } catch (error) {
+      this.logger.warn(`Failed to generate/upload receipt PDF for invoice ${invoiceId}`, error);
+    }
+
+    this.kafkaClient.emit<InvoicePaidPayload>('invoice-paid', {
+      id: invoiceId,
+    });
+
+    return paidInvoice;
   }
 }

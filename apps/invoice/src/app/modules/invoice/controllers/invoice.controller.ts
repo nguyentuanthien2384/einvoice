@@ -6,7 +6,14 @@ import { TcpServerTracingInterceptor } from '@common/interceptors/tracing-server
 import { Response } from '@common/interfaces/tcp/common/response.interface';
 import { RequestParams } from '@common/decorators/request-param.decorator';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
-import { CreateInvoiceTcpRequest, InvoiceTcpResponse, SendInvoiceTcpReq } from '@common/interfaces/tcp/invoice';
+import {
+  CreateInvoiceTcpRequest,
+  GetInvoicesTcpRequest,
+  InvoiceListTcpResponse,
+  InvoiceTcpResponse,
+  SendInvoiceTcpReq,
+  UpdateInvoiceTcpRequest,
+} from '@common/interfaces/tcp/invoice';
 import { HTTP_MESSAGE } from '@common/constants/enum/http-message.enum';
 
 @Controller()
@@ -17,6 +24,34 @@ export class InvoiceController {
   @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.CREATE)
   async create(@RequestParams() params: CreateInvoiceTcpRequest): Promise<Response<InvoiceTcpResponse>> {
     const result = await this.invoiceService.create(params);
+
+    return Response.success<InvoiceTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.GET_ALL)
+  async getAll(@RequestParams() query: GetInvoicesTcpRequest): Promise<Response<InvoiceListTcpResponse>> {
+    const result = await this.invoiceService.getAll(query);
+
+    return Response.success<InvoiceListTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.UPDATE_BY_ID)
+  async updateById(@RequestParams() params: UpdateInvoiceTcpRequest): Promise<Response<InvoiceTcpResponse>> {
+    const result = await this.invoiceService.updateById(params.id, params.data);
+
+    return Response.success<InvoiceTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.DELETE_BY_ID)
+  async deleteById(@RequestParams() invoiceId: string): Promise<Response<string>> {
+    await this.invoiceService.deleteById(invoiceId);
+
+    return Response.success<string>(HTTP_MESSAGE.DELETED);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.CANCEL_BY_ID)
+  async cancelById(@RequestParams() invoiceId: string): Promise<Response<InvoiceTcpResponse>> {
+    const result = await this.invoiceService.cancelById(invoiceId);
 
     return Response.success<InvoiceTcpResponse>(result);
   }
