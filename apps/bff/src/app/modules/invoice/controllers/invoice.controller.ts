@@ -2,9 +2,12 @@ import { Body, Controller, Delete, Get, Inject, Logger, Param, Patch, Post, Quer
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateInvoiceRequestDto,
+  GetInvoiceFeedbacksQueryDto,
   GetInvoicesQueryDto,
+  InvoiceFeedbackListResponseDto,
   InvoiceListResponseDto,
   InvoiceResponseDto,
+  ResolveInvoiceDisputeRequestDto,
   UpdateInvoiceRequestDto,
 } from '@common/interfaces/gateway/invoice';
 import { ResponseDto } from '@common/interfaces/gateway/response.interface';
@@ -13,9 +16,12 @@ import { TcpClient } from '@common/interfaces/tcp/common/tcp-client.interface';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
 import {
   CreateInvoiceTcpRequest,
+  GetInvoiceFeedbacksTcpRequest,
   GetInvoicesTcpRequest,
+  InvoiceFeedbackListTcpResponse,
   InvoiceListTcpResponse,
   InvoiceTcpResponse,
+  ResolveInvoiceDisputeTcpRequest,
   SendInvoiceTcpReq,
   UpdateInvoiceTcpRequest,
 } from '@common/interfaces/tcp/invoice';
@@ -56,6 +62,20 @@ export class InvoiceController {
       .pipe(map((data) => new ResponseDto(data)));
   }
 
+  @Get('feedbacks')
+  @ApiOkResponse({ type: ResponseDto<InvoiceFeedbackListResponseDto> })
+  @ApiOperation({ summary: 'Get paginated customer feedbacks and average rating' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_GET_ALL])
+  getFeedbacks(@Query() query: GetInvoiceFeedbacksQueryDto) {
+    return this.invoiceClient
+      .send<InvoiceFeedbackListTcpResponse, GetInvoiceFeedbacksTcpRequest>(
+        TCP_REQUEST_MESSAGE.INVOICE.GET_FEEDBACKS,
+        query,
+      )
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: ResponseDto<InvoiceResponseDto> })
   @ApiOperation({ summary: 'Get invoice detail by id' })
@@ -64,6 +84,20 @@ export class InvoiceController {
   getById(@Param('id') id: string) {
     return this.invoiceClient
       .send<InvoiceTcpResponse, string>(TCP_REQUEST_MESSAGE.INVOICE.GET_BY_ID, id)
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Patch(':id/dispute/resolve')
+  @ApiOkResponse({ type: ResponseDto<InvoiceResponseDto> })
+  @ApiOperation({ summary: 'Resolve or reject an invoice dispute' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_UPDATE])
+  resolveDispute(@Param('id') id: string, @Body() body: ResolveInvoiceDisputeRequestDto) {
+    return this.invoiceClient
+      .send<InvoiceTcpResponse, ResolveInvoiceDisputeTcpRequest>(TCP_REQUEST_MESSAGE.INVOICE.RESOLVE_DISPUTE, {
+        id,
+        data: body,
+      })
       .pipe(map((data) => new ResponseDto(data)));
   }
 
