@@ -1,0 +1,23 @@
+<h2>Xin chào <%= clientName %>,</h2>
+
+<p>
+  Chúng tôi xin xác nhận đã nhận được khoản thanh toán cho hóa đơn <strong><%= invoiceCode %></strong>
+  từ <strong><%= senderName %></strong>.
+</p>
+
+<p>
+  <strong>Tổng tiền đã thanh toán:</strong> $<%= Number(totalAmount).toFixed(2) %><br />
+  <% if (paidAt) { %>
+  <strong>Thời gian thanh toán:</strong> <%= new Date(paidAt).toLocaleString('vi-VN') %>
+  <% } %>
+</p>
+
+<p>Vui lòng xem biên lai xác nhận thanh toán (đóng dấu PAID) trong tập tin PDF đính kèm.</p>
+
+<p>Cảm ơn bạn đã tin tưởng và sử dụng dịch vụ của chúng tôi.</p>
+
+<p>
+  Trân trọng,<br />
+  <b><%= senderName %></b>
+</p>
+

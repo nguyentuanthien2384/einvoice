@@ -1,6 +1,6 @@
 import { Controller } from '@nestjs/common';
 import { EventPattern, Payload } from '@nestjs/microservices';
-import { InvoiceSentPayload } from '@common/interfaces/queue/invoice';
+import { InvoicePaidPayload, InvoiceSentPayload } from '@common/interfaces/queue/invoice';
 import { MailInvoiceService } from '../services/mail-invoice.service';
 
 @Controller()
@@ -10,5 +10,10 @@ export class MailController {
   @EventPattern('invoice-sent')
   async invoiceSentEvent(@Payload() payload: InvoiceSentPayload) {
     await this.mailInvoiceService.sendInvoice(payload);
+  }
+
+  @EventPattern('invoice-paid')
+  async invoicePaidEvent(@Payload() payload: InvoicePaidPayload) {
+    await this.mailInvoiceService.sendInvoicePaidReceipt(payload);
   }
 }
