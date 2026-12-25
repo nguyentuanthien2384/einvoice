@@ -11,6 +11,9 @@ class ClientResponseDto {
 
   @ApiProperty()
   address: string;
+
+  @ApiPropertyOptional()
+  taxCode?: string;
 }
 
 class ItemResponseDto {
@@ -34,6 +37,9 @@ class ItemResponseDto {
 }
 
 export class InvoiceResponseDto extends BaseResponseDto {
+  @ApiPropertyOptional()
+  invoiceNumber?: string;
+
   @ApiProperty({ type: ClientResponseDto })
   client: ClientResponseDto;
 
@@ -49,9 +55,38 @@ export class InvoiceResponseDto extends BaseResponseDto {
   @ApiProperty({ type: [ItemResponseDto] })
   items: ItemResponseDto[];
 
+  @ApiPropertyOptional()
+  dueDate?: Date;
+
+  @ApiPropertyOptional()
+  notes?: string;
+
+  @ApiPropertyOptional()
+  paidAt?: Date;
+
   @ApiPropertyOptional({ type: String })
   supervisorId?: string;
 
   @ApiPropertyOptional()
   fileUrl?: string;
+
+  @ApiPropertyOptional()
+  receiptUrl?: string;
+}
+
+export class InvoiceListResponseDto {
+  @ApiProperty({ type: [InvoiceResponseDto] })
+  items: InvoiceResponseDto[];
+
+  @ApiProperty()
+  total: number;
+
+  @ApiProperty()
+  page: number;
+
+  @ApiProperty()
+  limit: number;
+
+  @ApiProperty()
+  totalPages: number;
 }

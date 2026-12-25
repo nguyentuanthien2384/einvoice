@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateProductRequestDto {
@@ -7,7 +7,7 @@ export class CreateProductRequestDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   description?: string;
@@ -31,4 +31,36 @@ export class CreateProductRequestDto {
   @IsNumber()
   @IsNotEmpty()
   vatRate: number;
+}
+
+export class UpdateProductRequestDto {
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  name?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  description?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  sku?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  unit?: string;
+
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  price?: number;
+
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  vatRate?: number;
 }
