@@ -11,12 +11,13 @@ import { HttpStatus } from '@nestjs/common';
 describe('Product Integration', () => {
   let controller: ProductController;
   let repository: ProductRepository;
+  let moduleRef: TestingModule;
   let postgresContainer: StartedPostgreSqlContainer;
 
   beforeAll(async () => {
     postgresContainer = await new PostgreSqlContainer('postgres:16-alpine').start();
 
-    const module: TestingModule = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       imports: [
         TypeOrmModule.forRoot({
           type: 'postgres',
@@ -34,13 +35,18 @@ describe('Product Integration', () => {
       providers: [ProductRepository, ProductService],
     }).compile();
 
-    controller = module.get<ProductController>(ProductController);
-    repository = module.get<ProductRepository>(ProductRepository);
+    controller = moduleRef.get<ProductController>(ProductController);
+    repository = moduleRef.get<ProductRepository>(ProductRepository);
   }, 60000); // timeout for container startup
 
   afterAll(async () => {
-    await postgresContainer.stop();
-  });
+    if (moduleRef) {
+      await moduleRef.close();
+    }
+    if (postgresContainer) {
+      await postgresContainer.stop();
+    }
+  }, 30000);
 
   afterEach(async () => {
     const allProducts = await repository.findAll();
@@ -104,5 +110,37 @@ describe('Product Integration', () => {
     expect(response.data).toHaveLength(2);
     expect(response.data?.find((p) => p.sku === 'SKU-1')).toBeDefined();
     expect(response.data?.find((p) => p.sku === 'SKU-2')).toBeDefined();
+  });
+
+  it('should get, update, batch-load, and delete products', async () => {
+    const first = await repository.create({
+      name: 'Alpha',
+      sku: 'SKU-A',
+      price: 50,
+      unit: 'pcs',
+      vatRate: 10,
+    });
+    const second = await repository.create({
+      name: 'Beta',
+      sku: 'SKU-B',
+      price: 80,
+      unit: 'box',
+      vatRate: 8,
+    });
+
+    const getByIdRes = await controller.getById(first.id);
+    expect(getByIdRes.data?.sku).toBe('SKU-A');
+
+    const getByIdsRes = await controller.getByIds([first.id, second.id]);
+    expect(getByIdsRes.data).toHaveLength(2);
+
+    const updateRes = await controller.update({ id: first.id, data: { price: 75, name: 'Alpha Updated' } });
+    expect(updateRes.data?.price).toBe(75);
+    expect(updateRes.data?.name).toBe('Alpha Updated');
+
+    await controller.delete(second.id);
+    const remaining = await controller.getList();
+    expect(remaining.data).toHaveLength(1);
+    expect(remaining.data?.[0].id).toBe(first.id);
   });
 });

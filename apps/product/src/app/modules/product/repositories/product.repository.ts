@@ -1,7 +1,7 @@
 import { Product } from '@common/entities/product.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, In, Not, Repository } from 'typeorm';
 
 @Injectable()
 export class ProductRepository {
@@ -20,6 +20,14 @@ export class ProductRepository {
     return this.repo.findOne({ where: { id } });
   }
 
+  async findByIds(ids: number[]): Promise<Product[]> {
+    if (!ids.length) {
+      return [];
+    }
+
+    return this.repo.findBy({ id: In(ids) });
+  }
+
   async update(id: number, data: Partial<Product>): Promise<Product | null> {
     await this.repo.update(id, data);
     return this.findById(id);
@@ -33,6 +41,22 @@ export class ProductRepository {
     const result = await this.repo.findOne({
       where: [{ sku }, { name }],
     });
+    return !!result;
+  }
+
+  async existsExcludingId(id: number, sku?: string, name?: string): Promise<boolean> {
+    const where: FindOptionsWhere<Product>[] = [];
+    if (sku) {
+      where.push({ id: Not(id), sku });
+    }
+    if (name) {
+      where.push({ id: Not(id), name });
+    }
+    if (!where.length) {
+      return false;
+    }
+
+    const result = await this.repo.findOne({ where });
     return !!result;
   }
 }
