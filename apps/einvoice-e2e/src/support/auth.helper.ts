@@ -1,26 +1,28 @@
-import { CreateUserRequestDto } from '@common/interfaces/gateway/user';
-import { ROLE_ID } from '@common/constants/enum/role.enum';
 import axios from 'axios';
-import { LoginRequestDto, LoginResponseDto } from '@common/interfaces/gateway/authorizer';
+import { LoginRequestDto, LoginResponseDto, RegisterRequestDto } from '@common/interfaces/gateway/authorizer';
 
 export interface TestUserCredentials {
   email: string;
 }
-export const getAccessToken = async (): Promise<{ accessToken: string; user: TestUserCredentials }> => {
+
+export const getAccessToken = async (): Promise<{
+  accessToken: string;
+  refreshToken: string;
+  user: TestUserCredentials;
+}> => {
   const testEmail = `test${Date.now()}@example.com`;
   const testPassword = 'Password@123';
 
-  const testUser: CreateUserRequestDto = {
+  const registerPayload: RegisterRequestDto = {
     firstName: 'Test',
     lastName: 'User',
     email: testEmail,
     password: testPassword,
-    roles: [ROLE_ID.ADMINISTRATOR],
   };
 
-  // 1. Register
+  // 1. Self-register with default role (no roles field allowed)
   try {
-    await axios.post('/user', testUser);
+    await axios.post('/authorizer/register', registerPayload);
   } catch (e: any) {
     console.warn('Registration failed/skipped (user might exist)', e.response?.data?.message || e.message);
   }
@@ -32,15 +34,13 @@ export const getAccessToken = async (): Promise<{ accessToken: string; user: Tes
       password: testPassword,
     };
     const res = await axios.post<{ data: LoginResponseDto }>('/authorizer/login', loginPayload);
-    const accessToken = res.data.data.accessToken;
+    const { accessToken, refreshToken } = res.data.data;
 
-    console.log('Access token: ', accessToken);
-
-    if (!accessToken) {
-      throw new Error('No access token received');
+    if (!accessToken || !refreshToken) {
+      throw new Error('No access/refresh token received');
     }
 
-    return { accessToken, user: { email: testEmail } };
+    return { accessToken, refreshToken, user: { email: testEmail } };
   } catch (e: any) {
     console.error('Login failed', e.response?.data || e.message);
     throw e;

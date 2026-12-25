@@ -13,6 +13,7 @@
       },
       "dependsOn": [
         "invoice:serve",
+        "product:serve",
         "bff:serve",
         "authorizer:serve",
         "user-access:serve",
