@@ -10,13 +10,32 @@
       }
 
       .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
         border-bottom: 3px solid #4caf50;
+        padding-bottom: 16px;
         margin-bottom: 30px;
       }
 
       .header h1 {
         color: #4caf50;
-        margin: 0;
+        margin: 0 0 8px 0;
+      }
+
+      .qr-box {
+        text-align: center;
+        font-size: 11px;
+        color: #555;
+        max-width: 130px;
+      }
+
+      .qr-box img {
+        display: block;
+        margin: 0 auto 4px auto;
+        border: 1px solid #e0e0e0;
+        padding: 4px;
+        background: #fff;
       }
 
       .meta,
@@ -94,14 +113,22 @@
   </head>
   <body>
     <div class="header">
-      <h1>Invoice <%= typeof invoiceNumber !== 'undefined' && invoiceNumber ? invoiceNumber : '' %></h1>
-      <div><strong>Client:</strong> <%= client.name %></div>
-      <div><strong>Email:</strong> <%= client.email %></div>
-      <% if (client.taxCode) { %>
-      <div><strong>Tax Code:</strong> <%= client.taxCode %></div>
-      <% } %>
-      <% if (typeof dueDate !== 'undefined' && dueDate) { %>
-      <div><strong>Due Date:</strong> <%= new Date(dueDate).toLocaleDateString('vi-VN') %></div>
+      <div>
+        <h1>Invoice <%= typeof invoiceNumber !== 'undefined' && invoiceNumber ? invoiceNumber : '' %></h1>
+        <div><strong>Client:</strong> <%= client.name %></div>
+        <div><strong>Email:</strong> <%= client.email %></div>
+        <% if (client.taxCode) { %>
+        <div><strong>Tax Code:</strong> <%= client.taxCode %></div>
+        <% } %>
+        <% if (typeof dueDate !== 'undefined' && dueDate) { %>
+        <div><strong>Due Date:</strong> <%= new Date(dueDate).toLocaleDateString('vi-VN') %></div>
+        <% } %>
+      </div>
+      <% if (typeof qrCodeDataUrl !== 'undefined' && qrCodeDataUrl) { %>
+      <div class="qr-box">
+        <img src="<%= qrCodeDataUrl %>" width="110" height="110" alt="Invoice QR" />
+        <div>Quét mã QR tra cứu hóa đơn</div>
+      </div>
       <% } %>
     </div>
 
@@ -147,6 +174,11 @@
     </div>
     <% } %>
 
-    <div class="footer">Thank you for your business!</div>
+    <div class="footer">
+      <div>Thank you for your business!</div>
+      <% if (typeof lookupUrl !== 'undefined' && lookupUrl) { %>
+      <div style="margin-top: 6px; word-break: break-all;">Tra cứu trực tuyến: <%= lookupUrl %></div>
+      <% } %>
+    </div>
   </body>
 </html>
