@@ -36,4 +36,5 @@ export enum PERMISSION {
 
 export enum ROLE_ID {
   ADMINISTRATOR = '68a3f2f1b3e811435a8ad004',
+  ACCOUNTANT = '68a3f2f1b3e811435a8ad005',
 }
