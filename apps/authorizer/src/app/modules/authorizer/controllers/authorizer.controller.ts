@@ -4,7 +4,12 @@ import { AuthorizerService } from '../services/authorizer.service';
 import { MessagePattern } from '@nestjs/microservices';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
 import { RequestParams } from '@common/decorators/request-param.decorator';
-import { AuthorizeResponse, LoginTcpRequest, LoginTcpResponse } from '@common/interfaces/tcp/authorizer';
+import {
+  AuthorizeResponse,
+  LoginTcpRequest,
+  LoginTcpResponse,
+  RefreshTokenTcpRequest,
+} from '@common/interfaces/tcp/authorizer';
 import { Response } from '@common/interfaces/tcp/common/response.interface';
 
 @Controller()
@@ -15,6 +20,12 @@ export class AuthorizerController {
   @MessagePattern(TCP_REQUEST_MESSAGE.AUTHORIZER.LOGIN)
   async login(@RequestParams() params: LoginTcpRequest) {
     const result = await this.authorizerService.login(params);
+    return Response.success<LoginTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.AUTHORIZER.REFRESH_TOKEN)
+  async refreshToken(@RequestParams() params: RefreshTokenTcpRequest) {
+    const result = await this.authorizerService.refreshToken(params.refreshToken);
     return Response.success<LoginTcpResponse>(result);
   }
 

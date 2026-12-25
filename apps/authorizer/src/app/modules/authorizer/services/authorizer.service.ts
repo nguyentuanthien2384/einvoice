@@ -1,3 +1,4 @@
+import { ERROR_CODE } from '@common/constants/enum/error-code.enum';
 import { AuthorizeResponse, LoginTcpRequest } from '@common/interfaces/tcp/authorizer';
 import { Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { KeycloakHttpService } from '../../keycloak/services/keycloak-http.service';
@@ -46,6 +47,21 @@ export class AuthorizerService {
       accessToken,
       refreshToken,
     };
+  }
+
+  async refreshToken(refreshToken: string) {
+    try {
+      const { access_token: accessToken, refresh_token: nextRefreshToken } =
+        await this.keycloakHttpService.refreshUserToken(refreshToken);
+
+      return {
+        accessToken,
+        refreshToken: nextRefreshToken,
+      };
+    } catch (error) {
+      this.logger.error({ error });
+      throw new UnauthorizedException(ERROR_CODE.INVALID_REFRESH_TOKEN);
+    }
   }
 
   async verifyUserToken(token: string): Promise<AuthorizeResponse> {

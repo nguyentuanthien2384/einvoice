@@ -92,4 +92,20 @@ export class KeycloakHttpService {
 
     return data;
   }
+
+  async refreshUserToken(refreshToken: string): Promise<ExchangeUserTokenResponse> {
+    const body = new URLSearchParams();
+    body.append('client_id', this.clientId);
+    body.append('client_secret', this.clientSecret);
+    body.append('grant_type', 'refresh_token');
+    body.append('refresh_token', refreshToken);
+
+    const { data } = await this.axiosInstance.post(`/realms/${this.realm}/protocol/openid-connect/token`, body, {
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+    });
+
+    return data;
+  }
 }
