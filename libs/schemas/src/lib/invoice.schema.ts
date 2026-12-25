@@ -13,6 +13,9 @@ export class Client {
 
   @Prop({ type: String })
   address: string;
+
+  @Prop({ type: String, required: false })
+  taxCode?: string;
 }
 
 export class Item {
@@ -39,6 +42,9 @@ export class Item {
   collection: 'invoice',
 })
 export class Invoice extends BaseSchema {
+  @Prop({ type: String, unique: true, sparse: true })
+  invoiceNumber?: string;
+
   @Prop({ type: Client })
   client: Client;
 
@@ -54,11 +60,23 @@ export class Invoice extends BaseSchema {
   @Prop({ type: [Item] })
   items: Item[];
 
+  @Prop({ type: Date, required: false })
+  dueDate?: Date;
+
+  @Prop({ type: String, required: false })
+  notes?: string;
+
+  @Prop({ type: Date, required: false })
+  paidAt?: Date;
+
   @Prop({ type: ObjectId, required: false, ref: 'User' })
   supervisorId?: ObjectId;
 
   @Prop({ type: String, required: false })
   fileUrl?: string;
+
+  @Prop({ type: String, required: false })
+  receiptUrl?: string;
 }
 
 export const InvoiceSchema = createSchema(Invoice);
