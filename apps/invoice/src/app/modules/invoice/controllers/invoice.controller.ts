@@ -7,10 +7,17 @@ import { Response } from '@common/interfaces/tcp/common/response.interface';
 import { RequestParams } from '@common/decorators/request-param.decorator';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
 import {
+  CreateInvoiceDisputeTcpRequest,
+  CreateInvoiceFeedbackTcpRequest,
   CreateInvoiceTcpRequest,
+  GetInvoiceFeedbacksTcpRequest,
   GetInvoicesTcpRequest,
+  InvoiceFeedbackListTcpResponse,
   InvoiceListTcpResponse,
   InvoiceTcpResponse,
+  PublicInvoiceTcpResponse,
+  PublicPaymentLinkTcpResponse,
+  ResolveInvoiceDisputeTcpRequest,
   SendInvoiceTcpReq,
   UpdateInvoiceTcpRequest,
 } from '@common/interfaces/tcp/invoice';
@@ -33,6 +40,56 @@ export class InvoiceController {
     const result = await this.invoiceService.getAll(query);
 
     return Response.success<InvoiceListTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.GET_FEEDBACKS)
+  async getFeedbacks(
+    @RequestParams() query: GetInvoiceFeedbacksTcpRequest,
+  ): Promise<Response<InvoiceFeedbackListTcpResponse>> {
+    const result = await this.invoiceService.getFeedbacks(query);
+
+    return Response.success<InvoiceFeedbackListTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.GET_BY_LOOKUP_TOKEN)
+  async getByLookupToken(@RequestParams() lookupToken: string): Promise<Response<PublicInvoiceTcpResponse>> {
+    const result = await this.invoiceService.getByLookupToken(lookupToken);
+
+    return Response.success<PublicInvoiceTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.CREATE_PUBLIC_PAYMENT_LINK)
+  async createPublicPaymentLink(@RequestParams() lookupToken: string): Promise<Response<PublicPaymentLinkTcpResponse>> {
+    const result = await this.invoiceService.createPublicPaymentLink(lookupToken);
+
+    return Response.success<PublicPaymentLinkTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.CREATE_DISPUTE)
+  async createDispute(
+    @RequestParams() params: CreateInvoiceDisputeTcpRequest,
+  ): Promise<Response<PublicInvoiceTcpResponse>> {
+    const result = await this.invoiceService.createDispute(params.lookupToken, params.data);
+
+    return Response.success<PublicInvoiceTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.RESOLVE_DISPUTE)
+  async resolveDispute(
+    @RequestParams() params: ResolveInvoiceDisputeTcpRequest,
+  ): Promise<Response<InvoiceTcpResponse>> {
+    const result = await this.invoiceService.resolveDispute(params.id, params.data);
+
+    return Response.success<InvoiceTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.CREATE_FEEDBACK)
+  async createFeedback(
+    @RequestParams() params: CreateInvoiceFeedbackTcpRequest,
+  ): Promise<Response<PublicInvoiceTcpResponse>> {
+    const result = await this.invoiceService.createFeedback(params.lookupToken, params.data);
+
+    return Response.success<PublicInvoiceTcpResponse>(result);
   }
 
   @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.UPDATE_BY_ID)

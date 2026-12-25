@@ -4,7 +4,12 @@ import { FilterQuery } from 'mongoose';
 import { ObjectId } from 'mongodb';
 import { Invoice, InvoiceModel, InvoiceModelName } from '@common/schemas/invoice.schema';
 import { INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
-import { GetInvoicesTcpRequest } from '@common/interfaces/tcp/invoice';
+import {
+  GetInvoiceFeedbacksTcpRequest,
+  GetInvoicesTcpRequest,
+  InvoiceFeedbackItemTcpResponse,
+  InvoiceFeedbackListTcpResponse,
+} from '@common/interfaces/tcp/invoice';
 
 @Injectable()
 export class InvoiceRepository {
@@ -23,6 +28,14 @@ export class InvoiceRepository {
     }
 
     return this.invoiceModel.findById(id);
+  }
+
+  getByLookupToken(lookupToken: string) {
+    if (!lookupToken?.trim()) {
+      return null;
+    }
+
+    return this.invoiceModel.findOne({ lookupToken: lookupToken.trim() });
   }
 
   updateById(id: string, data: Partial<Invoice>) {
@@ -67,6 +80,49 @@ export class InvoiceRepository {
         status: INVOICE_STATUS.OVERDUE,
       },
     );
+  }
+
+  async findFeedbacks(query: GetInvoiceFeedbacksTcpRequest): Promise<InvoiceFeedbackListTcpResponse> {
+    const page = Math.max(1, Number(query?.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query?.limit) || 10));
+    const filter: FilterQuery<Invoice> = {
+      feedback: { $exists: true, $ne: null },
+    };
+
+    const [docs, total, stats] = await Promise.all([
+      this.invoiceModel
+        .find(filter)
+        .sort({ 'feedback.createdAt': -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      this.invoiceModel.countDocuments(filter),
+      this.invoiceModel.aggregate<{ _id: null; averageRating: number }>([
+        { $match: filter },
+        { $group: { _id: null, averageRating: { $avg: '$feedback.rating' } } },
+      ]),
+    ]);
+
+    const items: InvoiceFeedbackItemTcpResponse[] = docs.map((doc) => ({
+      invoiceId: doc.id,
+      invoiceNumber: doc.invoiceNumber,
+      clientName: doc.client?.name,
+      clientEmail: doc.client?.email,
+      rating: doc.feedback.rating,
+      comment: doc.feedback.comment,
+      reviewerName: doc.feedback.reviewerName || doc.client?.name,
+      createdAt: doc.feedback.createdAt,
+    }));
+
+    const averageRating = stats.length > 0 ? Number((stats[0].averageRating || 0).toFixed(2)) : 0;
+
+    return {
+      items,
+      total,
+      averageRating,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findAll(query: GetInvoicesTcpRequest) {
