@@ -329,17 +329,30 @@ pnpm dev-lite
 ## 🔗 Các Nhóm Endpoint Chính (BFF — Port `3300`)
 
 ```text
-GET    /api/v1/docs              # Tài liệu OpenAPI / Swagger
-GET    /api/v1/health/liveness   # Kiểm tra liveness
-GET    /api/v1/health/readiness  # Kiểm tra readiness các dịch vụ
-GET    /api/v1/health/startup    # Kiểm tra startup
-POST   /api/v1/authorizer/login  # Đăng nhập lấy token
-POST   /api/v1/user              # Tạo người dùng mới
-GET    /api/v1/product           # Danh sách sản phẩm
-POST   /api/v1/product           # Tạo sản phẩm mới
-POST   /api/v1/invoice           # Tạo hóa đơn điện tử
-POST   /api/v1/invoice/:id/send  # Phát hành & gửi hóa đơn
-POST   /api/v1/webhook/stripe    # Nhận sự kiện thanh toán từ Stripe
+GET    /api/v1/docs                # Tài liệu OpenAPI / Swagger
+GET    /api/v1/health/liveness     # Kiểm tra liveness
+GET    /api/v1/health/readiness    # Kiểm tra readiness các dịch vụ
+GET    /api/v1/health/startup      # Kiểm tra startup
+POST   /api/v1/authorizer/register # Tự đăng ký tài khoản (role mặc định accountant)
+POST   /api/v1/authorizer/login    # Đăng nhập lấy access/refresh token
+POST   /api/v1/authorizer/refresh  # Làm mới access token từ refresh token
+GET    /api/v1/user/me             # Xem hồ sơ và danh sách quyền của tôi
+GET    /api/v1/user                # Danh sách người dùng (Admin)
+GET    /api/v1/user/:id            # Chi tiết người dùng (Admin)
+POST   /api/v1/user                # Tạo người dùng mới (Admin)
+GET    /api/v1/product             # Danh sách sản phẩm
+GET    /api/v1/product/:id         # Chi tiết sản phẩm
+POST   /api/v1/product             # Tạo sản phẩm mới
+PATCH  /api/v1/product/:id         # Cập nhật sản phẩm
+DELETE /api/v1/product/:id         # Xóa sản phẩm
+GET    /api/v1/invoice             # Danh sách hóa đơn (phân trang, lọc trạng thái/tìm kiếm/ngày)
+GET    /api/v1/invoice/:id         # Chi tiết hóa đơn & link PDF/biên lai
+POST   /api/v1/invoice             # Tạo hóa đơn (tự đối chiếu giá/VAT từ Product Service & sinh mã INV-YYYYMM-xxxx)
+PATCH  /api/v1/invoice/:id         # Cập nhật hóa đơn nháp (created)
+DELETE /api/v1/invoice/:id         # Xóa hóa đơn nháp (created)
+POST   /api/v1/invoice/:id/cancel  # Hủy hóa đơn chưa thanh toán
+POST   /api/v1/invoice/:id/send    # Xuất PDF, upload Cloudinary, tạo link Stripe & gửi email
+POST   /api/v1/webhook/stripe      # Nhận sự kiện thanh toán Stripe (cập nhật PAID, xuất biên lai & gửi email)
 ```
 
 ---
