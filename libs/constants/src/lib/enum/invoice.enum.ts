@@ -5,3 +5,9 @@ export enum INVOICE_STATUS {
   CANCELLED = 'cancelled',
   OVERDUE = 'overdue',
 }
+
+export enum DISPUTE_STATUS {
+  OPEN = 'open',
+  RESOLVED = 'resolved',
+  REJECTED = 'rejected',
+}
