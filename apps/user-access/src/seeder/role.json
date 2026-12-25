@@ -38,12 +38,19 @@
       "name": "accountant",
       "description": "accountant role with user permissions",
       "permissions": [
+        "invoice.create",
         "invoice.get_by_id",
         "invoice.get_all",
+        "invoice.update",
+        "invoice.delete",
+        "invoice.send",
         "user.get_by_id",
         "role.get_by_id",
+        "product.create",
         "product.get_by_id",
-        "product.get_all"
+        "product.get_all",
+        "product.update",
+        "product.delete"
       ]
     }
   ]

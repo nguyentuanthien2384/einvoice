@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { User, UserModel, UserModelName } from '@common/schemas/user.schema';
+import { ObjectId } from 'mongodb';
 
 @Injectable()
 export class UserRepository {
@@ -10,8 +11,16 @@ export class UserRepository {
     return this.userModel.create(data);
   }
 
+  findAll() {
+    return this.userModel.find().populate('roles').sort({ createdAt: -1 }).exec();
+  }
+
   getById(id: string) {
-    return this.userModel.findById(id).exec();
+    if (!ObjectId.isValid(id)) {
+      return null;
+    }
+
+    return this.userModel.findById(id).populate('roles').exec();
   }
 
   getByUserId(userId: string) {

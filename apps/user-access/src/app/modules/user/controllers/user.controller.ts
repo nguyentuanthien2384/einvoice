@@ -20,6 +20,18 @@ export class UserController {
     return Response.success<string>(HTTP_MESSAGE.CREATED);
   }
 
+  @MessagePattern(TCP_REQUEST_MESSAGE.USER.GET_ALL)
+  async getAll() {
+    const users = await this.userService.getAll();
+    return Response.success<User[]>(users);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.USER.GET_BY_ID)
+  async getById(@RequestParams() id: string) {
+    const user = await this.userService.getById(id);
+    return Response.success<User>(user);
+  }
+
   @MessagePattern(TCP_REQUEST_MESSAGE.USER.GET_BY_USER_ID)
   async getByUserId(@RequestParams() userId: string) {
     const user = await this.userService.getUserByUserId(userId);

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { UserRepository } from '../repositories/user.repository';
 import { CreateUserTcpRequest } from '@common/interfaces/tcp/user';
 import { ERROR_CODE } from '@common/constants/enum/error-code.enum';
@@ -43,5 +43,18 @@ export class UserService {
 
   getUserByUserId(userId: string) {
     return this.userRepository.getByUserId(userId);
+  }
+
+  getAll() {
+    return this.userRepository.findAll();
+  }
+
+  async getById(id: string) {
+    const user = await this.userRepository.getById(id);
+    if (!user) {
+      throw new NotFoundException(ERROR_CODE.USER_NOT_FOUND);
+    }
+
+    return user;
   }
 }
