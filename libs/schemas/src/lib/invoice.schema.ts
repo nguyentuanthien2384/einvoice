@@ -1,7 +1,7 @@
 import { Prop, Schema } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BaseSchema, createSchema } from './base.schema';
-import { INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
+import { DISPUTE_STATUS, INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
 import { ObjectId } from 'mongodb';
 
 export class Client {
@@ -38,12 +38,52 @@ export class Item {
   total: number;
 }
 
+export class InvoiceDispute {
+  @Prop({ type: String, required: true })
+  reason: string;
+
+  @Prop({ type: String, required: false })
+  description?: string;
+
+  @Prop({ type: String, required: false })
+  reporterEmail?: string;
+
+  @Prop({ type: String, enum: DISPUTE_STATUS, default: DISPUTE_STATUS.OPEN })
+  status: DISPUTE_STATUS;
+
+  @Prop({ type: String, required: false })
+  resolutionNote?: string;
+
+  @Prop({ type: Date, required: true })
+  createdAt: Date;
+
+  @Prop({ type: Date, required: false })
+  resolvedAt?: Date;
+}
+
+export class InvoiceFeedback {
+  @Prop({ type: Number, required: true, min: 1, max: 5 })
+  rating: number;
+
+  @Prop({ type: String, required: false })
+  comment?: string;
+
+  @Prop({ type: String, required: false })
+  reviewerName?: string;
+
+  @Prop({ type: Date, required: true })
+  createdAt: Date;
+}
+
 @Schema({
   collection: 'invoice',
 })
 export class Invoice extends BaseSchema {
   @Prop({ type: String, unique: true, sparse: true })
   invoiceNumber?: string;
+
+  @Prop({ type: String, unique: true, sparse: true })
+  lookupToken?: string;
 
   @Prop({ type: Client })
   client: Client;
@@ -77,6 +117,15 @@ export class Invoice extends BaseSchema {
 
   @Prop({ type: String, required: false })
   receiptUrl?: string;
+
+  @Prop({ type: String, required: false })
+  paymentLink?: string;
+
+  @Prop({ type: InvoiceDispute, required: false })
+  dispute?: InvoiceDispute;
+
+  @Prop({ type: InvoiceFeedback, required: false })
+  feedback?: InvoiceFeedback;
 }
 
 export const InvoiceSchema = createSchema(Invoice);
