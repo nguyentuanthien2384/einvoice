@@ -18,6 +18,15 @@
   </p>
 <% } %>
 
+<% if (typeof lookupUrl !== 'undefined' && lookupUrl) { %>
+  <p>
+    Bạn có thể tra cứu hóa đơn trực tuyến, báo sai sót hoặc gửi đánh giá tại:
+    <a href="<%= lookupUrl %>" target="_blank" style="color: #4caf50; font-weight: bold;">
+      Tra cứu hóa đơn
+    </a>
+  </p>
+<% } %>
+
 <p>Nếu bạn có bất kỳ câu hỏi nào, xin vui lòng liên hệ lại với chúng tôi qua email hoặc số điện thoại hỗ trợ.</p>
 
 <p>

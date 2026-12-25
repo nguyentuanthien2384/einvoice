@@ -5,7 +5,7 @@ import { TCP_SERVICES } from '@common/configuration/tcp.config';
 import { firstValueFrom, map } from 'rxjs';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
 import { InvoiceTcpResponse } from '@common/interfaces/tcp/invoice';
-import { InvoicePaidPayload, InvoiceSentPayload } from '@common/interfaces/queue/invoice';
+import { InvoiceDisputedPayload, InvoicePaidPayload, InvoiceSentPayload } from '@common/interfaces/queue/invoice';
 import { MailTemplateService } from '../../mail-template/services/mail-template.service';
 import { MailService } from './mail.service';
 
@@ -23,11 +23,13 @@ export class MailInvoiceService {
   async sendInvoice(payload: InvoiceSentPayload) {
     const invoice = await this.getInvoiceById(payload.id);
     const senderName = this.configService.get<string>('MAIL_CONFIG.SENDER_NAME') || 'E-Invoice App';
+    const lookupUrl = this.buildLookupUrl(invoice.lookupToken);
     const html = await this.mailTemplateService.render('invoice', {
       clientName: invoice.client.name,
       senderName,
       invoiceCode: invoice.invoiceNumber || `#${invoice.id}`,
       paymentLink: payload.paymentLink,
+      lookupUrl,
     });
 
     try {
@@ -46,12 +48,14 @@ export class MailInvoiceService {
     const invoice = await this.getInvoiceById(payload.id);
     const senderName = this.configService.get<string>('MAIL_CONFIG.SENDER_NAME') || 'E-Invoice App';
     const invoiceCode = invoice.invoiceNumber || `#${invoice.id}`;
+    const lookupUrl = this.buildLookupUrl(invoice.lookupToken);
     const html = await this.mailTemplateService.render('invoice-paid', {
       clientName: invoice.client.name,
       senderName,
       invoiceCode,
       totalAmount: invoice.totalAmount,
       paidAt: invoice.paidAt,
+      lookupUrl,
     });
 
     const attachmentPath = invoice.receiptUrl || invoice.fileUrl;
@@ -66,6 +70,52 @@ export class MailInvoiceService {
     } catch (error) {
       this.logger.error(`Failed to send receipt email for invoice ${invoice.id}`, error);
     }
+  }
+
+  async sendInvoiceDisputedNotification(payload: InvoiceDisputedPayload) {
+    const recipientEmail = this.configService.get<string>('MAIL_CONFIG.SENDER_EMAIL');
+    if (!recipientEmail) {
+      this.logger.warn(`Skipping dispute email for invoice ${payload.id}: MAIL_CONFIG.SENDER_EMAIL is not configured`);
+      return;
+    }
+
+    const invoice = await this.getInvoiceById(payload.id);
+    const senderName = this.configService.get<string>('MAIL_CONFIG.SENDER_NAME') || 'E-Invoice App';
+    const invoiceCode = invoice.invoiceNumber || `#${invoice.id}`;
+    const lookupUrl = this.buildLookupUrl(invoice.lookupToken);
+    const html = await this.mailTemplateService.render('invoice-disputed', {
+      invoiceCode,
+      clientName: invoice.client.name,
+      clientEmail: invoice.client.email,
+      reporterEmail: payload.reporterEmail || invoice.client.email,
+      reason: payload.reason,
+      description: payload.description,
+      lookupUrl,
+      senderName,
+    });
+
+    try {
+      await this.mailService.sendMail({
+        html,
+        subject: `[Dispute] Báo sai sót hóa đơn ${invoiceCode}`,
+        to: recipientEmail,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to send dispute email for invoice ${invoice.id}`, error);
+    }
+  }
+
+  private buildLookupUrl(lookupToken?: string): string | undefined {
+    if (!lookupToken) {
+      return undefined;
+    }
+
+    const baseUrl = (
+      this.configService.get<string>('APP_CONFIG.PUBLIC_INVOICE_BASE_URL') ||
+      'http://localhost:3300/api/v1/public/invoice'
+    ).replace(/\/+$/, '');
+
+    return `${baseUrl}/${lookupToken}`;
   }
 
   private getInvoiceById(id: string) {

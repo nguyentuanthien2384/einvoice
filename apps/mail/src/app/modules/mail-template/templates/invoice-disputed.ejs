@@ -1,0 +1,23 @@
+<h2>Thông báo báo sai sót hóa đơn <%= invoiceCode %></h2>
+
+<p>Khách hàng <strong><%= clientName %></strong> (<%= clientEmail %>) vừa gửi yêu cầu kiểm tra/điều chỉnh hóa đơn.</p>
+
+<ul>
+  <li><strong>Người báo:</strong> <%= reporterEmail %></li>
+  <li><strong>Lý do:</strong> <%= reason %></li>
+  <% if (typeof description !== 'undefined' && description) { %>
+  <li><strong>Mô tả chi tiết:</strong> <%= description %></li>
+  <% } %>
+</ul>
+
+<% if (typeof lookupUrl !== 'undefined' && lookupUrl) { %>
+<p>
+  Liên kết tra cứu hóa đơn:
+  <a href="<%= lookupUrl %>" target="_blank" style="color: #2196F3; font-weight: bold;">
+    <%= lookupUrl %>
+  </a>
+</p>
+<% } %>
+
+<p>Vui lòng kiểm tra và xử lý trên hệ thống <b><%= senderName %></b>.</p>
+
