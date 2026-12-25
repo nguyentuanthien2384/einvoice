@@ -345,14 +345,20 @@ GET    /api/v1/product/:id         # Chi tiết sản phẩm
 POST   /api/v1/product             # Tạo sản phẩm mới
 PATCH  /api/v1/product/:id         # Cập nhật sản phẩm
 DELETE /api/v1/product/:id         # Xóa sản phẩm
-GET    /api/v1/invoice             # Danh sách hóa đơn (phân trang, lọc trạng thái/tìm kiếm/ngày)
-GET    /api/v1/invoice/:id         # Chi tiết hóa đơn & link PDF/biên lai
-POST   /api/v1/invoice             # Tạo hóa đơn (tự đối chiếu giá/VAT từ Product Service & sinh mã INV-YYYYMM-xxxx)
-PATCH  /api/v1/invoice/:id         # Cập nhật hóa đơn nháp (created)
-DELETE /api/v1/invoice/:id         # Xóa hóa đơn nháp (created)
-POST   /api/v1/invoice/:id/cancel  # Hủy hóa đơn chưa thanh toán
-POST   /api/v1/invoice/:id/send    # Xuất PDF, upload Cloudinary, tạo link Stripe & gửi email
-POST   /api/v1/webhook/stripe      # Nhận sự kiện thanh toán Stripe (cập nhật PAID, xuất biên lai & gửi email)
+GET    /api/v1/invoice                    # Danh sách hóa đơn (phân trang, lọc trạng thái/tìm kiếm/ngày)
+GET    /api/v1/invoice/feedbacks          # Danh sách đánh giá khách hàng & điểm trung bình (Admin/Accountant)
+GET    /api/v1/invoice/:id                # Chi tiết hóa đơn & link PDF/biên lai
+POST   /api/v1/invoice                    # Tạo hóa đơn (tự đối chiếu giá/VAT từ Product Service & sinh mã INV-YYYYMM-xxxx)
+PATCH  /api/v1/invoice/:id                # Cập nhật hóa đơn nháp (created)
+PATCH  /api/v1/invoice/:id/dispute/resolve # Xử lý yêu cầu báo sai sót hóa đơn (resolved / rejected)
+DELETE /api/v1/invoice/:id                # Xóa hóa đơn nháp (created)
+POST   /api/v1/invoice/:id/cancel         # Hủy hóa đơn chưa thanh toán
+POST   /api/v1/invoice/:id/send           # Xuất PDF kèm mã QR, upload Cloudinary, tạo link Stripe & gửi email
+GET    /api/v1/public/invoice/:lookupToken          # Cổng tra cứu hóa đơn công khai (không cần đăng nhập)
+POST   /api/v1/public/invoice/:lookupToken/pay      # Tạo/làm mới liên kết thanh toán Stripe công khai
+POST   /api/v1/public/invoice/:lookupToken/dispute  # Khách hàng báo sai sót hóa đơn (gửi thông báo qua Kafka/Mail)
+POST   /api/v1/public/invoice/:lookupToken/feedback # Khách hàng đánh giá 1–5 sao & góp ý
+POST   /api/v1/webhook/stripe             # Nhận sự kiện thanh toán Stripe (cập nhật PAID, xuất biên lai & gửi email)
 ```
 
 ---
