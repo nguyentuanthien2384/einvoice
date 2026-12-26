@@ -121,6 +121,9 @@ export class Invoice extends BaseSchema {
   @Prop({ type: String, required: false })
   paymentLink?: string;
 
+  @Prop({ type: String, required: false, select: false })
+  checkoutSessionId?: string;
+
   @Prop({ type: InvoiceDispute, required: false })
   dispute?: InvoiceDispute;
 

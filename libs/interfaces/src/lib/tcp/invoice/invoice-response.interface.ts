@@ -2,7 +2,7 @@ import { Invoice } from '@common/schemas/invoice.schema';
 
 export type InvoiceTcpResponse = Invoice;
 
-export type PublicInvoiceTcpResponse = Omit<Invoice, 'supervisorId' | '_id'>;
+export type PublicInvoiceTcpResponse = Omit<Invoice, 'supervisorId' | '_id' | 'checkoutSessionId'>;
 
 export type PublicPaymentLinkTcpResponse = {
   paymentLink: string;
@@ -26,6 +26,25 @@ export type InvoiceFeedbackListTcpResponse = {
   page: number;
   limit: number;
   totalPages: number;
+};
+
+export type InvoiceStatusCountTcpResponse = {
+  created: number;
+  sent: number;
+  paid: number;
+  overdue: number;
+  cancelled: number;
+};
+
+export type InvoiceSummaryTcpResponse = {
+  totalInvoices: number;
+  totalRevenue: number;
+  pendingAmount: number;
+  overdueAmount: number;
+  statusCounts: InvoiceStatusCountTcpResponse;
+  openDisputes: number;
+  totalFeedbacks: number;
+  averageRating: number;
 };
 
 export type InvoiceListTcpResponse = {

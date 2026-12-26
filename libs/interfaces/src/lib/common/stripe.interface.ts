@@ -5,5 +5,6 @@ export type CreateCheckoutSessionRequest = {
     name: string;
   }[];
   invoiceId: string;
+  lookupToken?: string;
   clientEmail: string;
 };

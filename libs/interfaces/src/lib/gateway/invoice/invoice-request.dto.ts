@@ -13,6 +13,7 @@ import {
   IsString,
   Max,
   MaxLength,
+  Matches,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -113,10 +114,10 @@ export class UpdateInvoiceRequestDto {
   @Type(() => ItemRequestDto)
   items?: ItemRequestDto[];
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsDateString()
   @IsOptional()
-  dueDate?: string;
+  dueDate?: string | null;
 
   @ApiPropertyOptional()
   @IsString()
@@ -165,6 +166,7 @@ export class CreateInvoiceDisputeRequestDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(200)
   reason: string;
 

@@ -22,6 +22,12 @@ export type SendInvoiceTcpReq = {
   userId: string;
 };
 
+export type InvoicePaidTcpRequest = {
+  invoiceId: string;
+  amountCents: number;
+  currency: string;
+};
+
 export type CreateInvoiceDisputeTcpRequest = {
   lookupToken: string;
   data: CreateInvoiceDisputeRequestDto;

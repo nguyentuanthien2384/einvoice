@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsEmail, IsMongoId, IsNotEmpty, IsString, MinLength } from 'class-validator';
 
 export class CreateUserRequestDto {
   @ApiProperty()
@@ -18,12 +18,14 @@ export class CreateUserRequestDto {
   email: string;
 
   @ApiProperty({ type: [String] })
-  @IsString({ each: true })
+  @IsMongoId({ each: true })
+  @ArrayNotEmpty()
   @IsArray()
   roles: string[];
 
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
+  @MinLength(6)
   password: string;
 }

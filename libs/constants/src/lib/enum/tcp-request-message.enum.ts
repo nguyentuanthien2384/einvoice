@@ -8,6 +8,7 @@ enum INVOICE {
   RESOLVE_DISPUTE = 'invoice.resolve_dispute',
   CREATE_FEEDBACK = 'invoice.create_feedback',
   GET_FEEDBACKS = 'invoice.get_feedbacks',
+  GET_SUMMARY = 'invoice.get_summary',
   UPDATE_BY_ID = 'invoice.update_by_id',
   DELETE_BY_ID = 'invoice.delete_by_id',
   CANCEL_BY_ID = 'invoice.cancel_by_id',

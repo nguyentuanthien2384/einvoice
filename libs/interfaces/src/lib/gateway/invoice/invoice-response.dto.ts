@@ -227,6 +227,49 @@ export class InvoiceFeedbackListResponseDto {
   totalPages: number;
 }
 
+export class InvoiceStatusCountResponseDto {
+  @ApiProperty()
+  created: number;
+
+  @ApiProperty()
+  sent: number;
+
+  @ApiProperty()
+  paid: number;
+
+  @ApiProperty()
+  overdue: number;
+
+  @ApiProperty()
+  cancelled: number;
+}
+
+export class InvoiceSummaryResponseDto {
+  @ApiProperty()
+  totalInvoices: number;
+
+  @ApiProperty()
+  totalRevenue: number;
+
+  @ApiProperty()
+  pendingAmount: number;
+
+  @ApiProperty()
+  overdueAmount: number;
+
+  @ApiProperty({ type: InvoiceStatusCountResponseDto })
+  statusCounts: InvoiceStatusCountResponseDto;
+
+  @ApiProperty()
+  openDisputes: number;
+
+  @ApiProperty()
+  totalFeedbacks: number;
+
+  @ApiProperty()
+  averageRating: number;
+}
+
 export class InvoiceListResponseDto {
   @ApiProperty({ type: [InvoiceResponseDto] })
   items: InvoiceResponseDto[];

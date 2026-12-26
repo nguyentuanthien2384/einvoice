@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min, ValidateIf } from 'class-validator';
 
 export class CreateProductRequestDto {
   @ApiProperty()
@@ -23,12 +23,15 @@ export class CreateProductRequestDto {
   unit: string;
 
   @ApiProperty()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
   @IsNotEmpty()
   price: number;
 
   @ApiProperty()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
   @IsNotEmpty()
   vatRate: number;
 }
@@ -55,12 +58,15 @@ export class UpdateProductRequestDto {
   unit?: string;
 
   @ApiPropertyOptional()
-  @IsNumber()
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
   price?: number;
 
   @ApiPropertyOptional()
-  @IsNumber()
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
   vatRate?: number;
 }
