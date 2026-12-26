@@ -1,7 +1,8 @@
 import { TCP_SERVICES } from '@common/configuration/tcp.config';
 import { TCP_REQUEST_MESSAGE } from '@common/constants/enum/tcp-request-message.enum';
 import { TcpClient } from '@common/interfaces/tcp/common/tcp-client.interface';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { InvoicePaidTcpRequest } from '@common/interfaces/tcp/invoice';
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom, map } from 'rxjs';
 import Stripe from 'stripe';
@@ -24,15 +25,19 @@ export class StripeWebhookService {
     const { rawBody, signature } = params;
 
     const event = this.verifyWebhookSignature(rawBody, signature);
-    this.logger.debug('Received event: ', JSON.stringify(event, null, 2));
 
     switch (event.type) {
-      case 'checkout.session.completed': {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as Stripe.Checkout.Session;
 
-        if (session.metadata?.invoiceId) {
+        if (session.payment_status === 'paid' && session.metadata?.invoiceId) {
           this.logger.log(`Payment received for invoice ${session.metadata.invoiceId}`);
-          await this.updateInvoicePaid({ invoiceId: session.metadata.invoiceId });
+          await this.updateInvoicePaid({
+            invoiceId: session.metadata.invoiceId,
+            amountCents: session.amount_total,
+            currency: session.currency,
+          });
         }
 
         break;
@@ -44,15 +49,21 @@ export class StripeWebhookService {
   }
 
   verifyWebhookSignature(body: Buffer, signature: string) {
-    return this.stripe.webhooks.constructEvent(body, signature, this.configService.get('STRIPE_CONFIG.WEBHOOK_SECRET'));
+    try {
+      return this.stripe.webhooks.constructEvent(
+        body,
+        signature,
+        this.configService.get('STRIPE_CONFIG.WEBHOOK_SECRET'),
+      );
+    } catch {
+      throw new BadRequestException('Invalid Stripe webhook');
+    }
   }
 
-  updateInvoicePaid(params: { invoiceId: string }) {
-    const { invoiceId } = params;
-
+  updateInvoicePaid(params: InvoicePaidTcpRequest) {
     return firstValueFrom(
       this.invoiceClient
-        .send<string, string>(TCP_REQUEST_MESSAGE.INVOICE.UPDATE_INVOICE_PAID, invoiceId)
+        .send<string, InvoicePaidTcpRequest>(TCP_REQUEST_MESSAGE.INVOICE.UPDATE_INVOICE_PAID, params)
         .pipe(map((data) => data.data)),
     );
   }

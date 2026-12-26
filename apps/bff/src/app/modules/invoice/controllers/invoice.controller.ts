@@ -7,6 +7,7 @@ import {
   InvoiceFeedbackListResponseDto,
   InvoiceListResponseDto,
   InvoiceResponseDto,
+  InvoiceSummaryResponseDto,
   ResolveInvoiceDisputeRequestDto,
   UpdateInvoiceRequestDto,
 } from '@common/interfaces/gateway/invoice';
@@ -20,6 +21,7 @@ import {
   GetInvoicesTcpRequest,
   InvoiceFeedbackListTcpResponse,
   InvoiceListTcpResponse,
+  InvoiceSummaryTcpResponse,
   InvoiceTcpResponse,
   ResolveInvoiceDisputeTcpRequest,
   SendInvoiceTcpReq,
@@ -59,6 +61,17 @@ export class InvoiceController {
   getAll(@Query() query: GetInvoicesQueryDto) {
     return this.invoiceClient
       .send<InvoiceListTcpResponse, GetInvoicesTcpRequest>(TCP_REQUEST_MESSAGE.INVOICE.GET_ALL, query)
+      .pipe(map((data) => new ResponseDto(data)));
+  }
+
+  @Get('summary')
+  @ApiOkResponse({ type: ResponseDto<InvoiceSummaryResponseDto> })
+  @ApiOperation({ summary: 'Get invoice dashboard summary statistics' })
+  @Authorization({ secured: true })
+  @Permissions([PERMISSION.INVOICE_GET_ALL])
+  getSummary() {
+    return this.invoiceClient
+      .send<InvoiceSummaryTcpResponse>(TCP_REQUEST_MESSAGE.INVOICE.GET_SUMMARY)
       .pipe(map((data) => new ResponseDto(data)));
   }
 
