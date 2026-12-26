@@ -19,6 +19,10 @@ out-tsc/
 # Nx cache & runtime data
 .nx/
 
+# Next.js
+**/.next/
+apps/web/next-env.d.ts
+
 # Environment variables & Secrets
 .env
 .env.*
