@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 import streamifier from 'streamifier';
@@ -24,15 +24,14 @@ export class CloudinaryService {
           public_id: fileName,
         },
         (error, result) => {
-          if (error) {
-            Logger.error('Upload error:', error);
-            return reject(error);
+          if (error || !result?.secure_url) {
+            return reject(new BadGatewayException('Cloudinary upload failed'));
           }
-          Logger.log('Upload successful:', result);
-          return resolve(result.secure_url);
+          resolve(result.secure_url);
         },
       );
 
+      uploadStream.once('error', () => reject(new BadGatewayException('Cloudinary upload failed')));
       streamifier.createReadStream(fileBuffer).pipe(uploadStream);
     });
   }

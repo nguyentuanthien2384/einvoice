@@ -22,7 +22,7 @@ async function bootstrap() {
     app.useLogger(app.get(PinoLogger));
     const globalPrefix = AppModule.CONFIGURATION.GLOBAL_PREFIX;
     app.setGlobalPrefix(globalPrefix);
-    app.useGlobalPipes(new ValidationPipe({ transform: true }));
+    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
 
     app.enableCors({
       origin: '*',

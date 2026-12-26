@@ -45,7 +45,7 @@ export class UserGuard implements CanActivate {
 
       const cacheData = await this.cacheManager.get<AuthorizeResponse>(cacheKey);
 
-      if (cacheData) {
+      if (cacheData?.valid && (cacheData.metadata?.jwt?.exp ?? 0) * 1000 > Date.now()) {
         setUserData(req, cacheData);
         return true;
       }
@@ -58,10 +58,10 @@ export class UserGuard implements CanActivate {
         throw new UnauthorizedException('Token is invalid');
       }
 
-      this.logger.debug(`Set user data to cache for cache key: ${cacheKey}`);
-
+      const remainingMs = (result.metadata?.jwt?.exp ?? 0) * 1000 - Date.now();
+      if (remainingMs <= 0) throw new UnauthorizedException('Token has expired');
       setUserData(req, result);
-      this.cacheManager.set(cacheKey, result, 30 * 60 * 1000);
+      await this.cacheManager.set(cacheKey, result, Math.min(remainingMs, 30 * 60 * 1000));
 
       return true;
     } catch (error) {

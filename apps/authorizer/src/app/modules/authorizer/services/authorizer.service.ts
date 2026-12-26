@@ -58,8 +58,8 @@ export class AuthorizerService {
         accessToken,
         refreshToken: nextRefreshToken,
       };
-    } catch (error) {
-      this.logger.error({ error });
+    } catch {
+      this.logger.warn('Refresh token rejected');
       throw new UnauthorizedException(ERROR_CODE.INVALID_REFRESH_TOKEN);
     }
   }
@@ -74,7 +74,6 @@ export class AuthorizerService {
       const key = await this.jwksClient.getSigningKey(decoded.header.kid);
       const publicKey = key.getPublicKey();
       const payload = jwt.verify(token, publicKey, { algorithms: ['RS256'] }) as JwtPayload;
-      this.logger.debug({ payload });
 
       const user = await this.userValidation(payload.sub);
 
@@ -87,8 +86,8 @@ export class AuthorizerService {
           userId: user.id,
         },
       };
-    } catch (error) {
-      this.logger.error({ error });
+    } catch {
+      this.logger.warn('Access token rejected');
       throw new UnauthorizedException('Invalid token');
     }
   }

@@ -10,20 +10,13 @@ export class TcpLoggingInterceptor implements NestInterceptor {
     const handler = context.getHandler();
     const handlerName = handler.name;
 
-    const args = context.getArgs();
-    const param = args[0];
-
-    Logger.log(`TCP >> Start process  >> method: '${handlerName}' at '${now}' >> param: ${JSON.stringify(param)}`);
+    Logger.log(`TCP >> Start process  >> method: '${handlerName}' at '${now}'`);
 
     return next.handle().pipe(
       tap(() => Logger.log(`TCP >> End process  >> method: '${handlerName}' after: '${Date.now() - now}ms'`)),
       catchError((error) => {
         const duration = Date.now() - now;
-        Logger.error(
-          `TCP » Error process  >> method: '${handlerName}': ${error.message} >> data: ${JSON.stringify(
-            error,
-          )}, after: '${duration}ms'`,
-        );
+        Logger.error(`TCP ${handlerName} failed after ${duration}ms (${error.status || error.code || 500})`);
 
         throw new RpcException({
           code: error.status || error.code || error.error?.code || HttpStatus.INTERNAL_SERVER_ERROR,

@@ -10,10 +10,10 @@ export class BaseSchema {
   })
   id: string;
 
-  @Prop({ type: Date, default: new Date() })
+  @Prop({ type: Date, default: Date.now })
   createdAt: Date;
 
-  @Prop({ type: Date, default: new Date() })
+  @Prop({ type: Date, default: Date.now })
   updatedAt: Date;
 }
 

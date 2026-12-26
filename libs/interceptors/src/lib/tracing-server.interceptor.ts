@@ -12,12 +12,7 @@ export class TcpServerTracingInterceptor implements NestInterceptor {
 
     const data = ec.switchToRpc().getData();
 
-    // Kiểm tra xem có thông tin tracing không
-    console.log('--- TcpServerTracingInterceptor Debug ---');
-    console.log('Incoming Data:', JSON.stringify(data, null, 2));
-
     if (data && data.__tracing__) {
-      console.log('Tracing context found:', data.__tracing__);
       const extractedContext: Context = propagation.extract(context.active(), data.__tracing__);
 
       // Chạy handler trong context vừa extract được
