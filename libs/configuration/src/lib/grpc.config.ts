@@ -29,7 +29,7 @@ export class GrpcConfiguration {
       key: GRPC_SERVICES.USER_ACCESS_SERVICE,
       protoPath: ['./proto/user-access.proto'],
       host: process.env['USER_ACCESS_SERVICE_HOST'] || 'localhost',
-      port: Number(process.env['USER_ACCESS_SERVICE_PORT']) || 5100,
+      port: Number(process.env['USER_ACCESS_SERVICE_PORT']) || 5101,
     });
   }
 

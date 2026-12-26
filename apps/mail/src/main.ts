@@ -27,7 +27,7 @@ async function bootstrap() {
 
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
-  const port = process.env.MAIL_PORT || 3000;
+  const port = Number(process.env.MAIL_HTTP_PORT) || 3007;
 
   const maxRetries = 5;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {

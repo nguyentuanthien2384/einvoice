@@ -10,8 +10,9 @@ export class AppConfiguration {
 
   constructor() {
     this.PORT = process.env['PORT'] ? Number(process.env['PORT']) : 3300;
-    this.PUBLIC_INVOICE_BASE_URL = (
-      process.env['PUBLIC_INVOICE_BASE_URL'] || 'http://localhost:3300/api/v1/public/invoice'
-    ).replace(/\/+$/, '');
+    this.PUBLIC_INVOICE_BASE_URL = (process.env['PUBLIC_INVOICE_BASE_URL'] || 'http://localhost:4200/lookup').replace(
+      /\/+$/,
+      '',
+    );
   }
 }
