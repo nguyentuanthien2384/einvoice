@@ -189,6 +189,10 @@ graph TB
 
 ## 🛠️ Tech Stack
 
+### Frontend & Giao Tiếp
+
+- **Frontend**: Next.js 15 (App Router), React 19, TypeScript 5.8 (`apps/web`, port `4200`, proxy `/api/v1` sang BFF)
+
 ### Backend & Giao Tiếp
 
 - **Framework**: NestJS 11, TypeScript 5.8, Express 5, RxJS
@@ -228,6 +232,7 @@ einvoice-backend/
 │   ├── pdf-generator/             # PDF Generation Service (TCP + Puppeteer)
 │   ├── media/                     # Media Upload Service (TCP + Cloudinary)
 │   ├── mail/                      # Email Notification Service (Kafka + SMTP)
+│   ├── web/                       # Next.js 15 Web Portal (App Router, Port 4200)
 │   └── einvoice-e2e/              # End-to-End Test Suite
 │
 ├── libs/                          # Thư viện dùng chung trong Monorepo
@@ -277,6 +282,8 @@ Sao chép file `.env.example` sang `.env` và điền các thông số kết n�
 cp .env.example .env
 ```
 
+Đặt `MAIL_HTTP_PORT` cho cổng HTTP của Mail Service (mặc định `3007`) và `MAIL_PORT` cho SMTP (ví dụ `587`). Khi chạy web cục bộ, đặt `PUBLIC_INVOICE_BASE_URL` thành `http://localhost:4200/lookup` và dùng hai đường dẫn `/payment/success`, `/payment/cancel` trên cùng cổng cho Stripe.
+
 ### 3️⃣ Khởi động hạ tầng Docker
 
 ```bash
@@ -290,10 +297,14 @@ Lệnh trên sẽ khởi chạy các container hạ tầng:
 - **Keycloak** (`8180`)
 - **Grafana** (`3000`), **Prometheus** (`9090`), **Loki** (`3100`), **Tempo** (`3200`, `4317`, `4318`)
 
-_(Tùy chọn)_ Khởi tạo dữ liệu quyền (`role`) mặc định cho MongoDB:
+Nếu máy đã chạy MongoDB, PostgreSQL hoặc Redis trên các cổng mặc định, chỉ khởi động những dịch vụ còn thiếu. Ví dụ khi đã cấu hình ba cơ sở dữ liệu cục bộ trong `.env`, chạy `docker compose -f docker-compose.provider.yaml up -d keycloak kafka`.
+
+Với Keycloak mới, tạo realm và client theo các biến `KEYCLOAK_*`. Bật Client authentication, Direct access grants và Service accounts roles. Cấp quyền `realm-management/manage-users` cho service account để tạo tài khoản. Đồng bộ client secret vào `.env`.
+
+Với MongoDB mới, cần khởi tạo hai vai trò mặc định để tài khoản có quyền truy cập. Dùng Node.js hỗ trợ `--env-file` để script đọc đúng cấu hình MongoDB.
 
 ```bash
-node tools/seed.js apps/user-access/src/seeder migrate
+node --env-file=.env tools/seed.js apps/user-access/src/seeder migrate
 ```
 
 ### 4️⃣ Khởi chạy các Microservices
@@ -304,25 +315,34 @@ Chạy toàn bộ các service:
 pnpm dev
 ```
 
-Hoặc chạy chế độ rút gọn:
+Hoặc chạy riêng 8 dịch vụ backend, bao gồm Product để đối chiếu giá và VAT khi lập hóa đơn:
 
 ```bash
 pnpm dev-lite
+```
+
+Hoặc chỉ chạy riêng giao diện Web (Next.js):
+
+```bash
+pnpm dev:web
 ```
 
 ---
 
 ## 📊 Cổng Dịch Vụ & Giám Sát
 
-| Dịch vụ           | Địa chỉ                             | Thông tin đăng nhập mặc định |
-| :---------------- | :---------------------------------- | :--------------------------- |
-| **BFF REST API**  | `http://localhost:3300/api/v1`      | Bearer JWT                   |
-| **Swagger UI**    | `http://localhost:3300/api/v1/docs` | -                            |
-| **Grafana**       | `http://localhost:3000`             | `admin` / `admin`            |
-| **Prometheus**    | `http://localhost:9090`             | -                            |
-| **Keycloak**      | `http://localhost:8180`             | `admin` / `admin`            |
-| **pgAdmin**       | `http://localhost:5050`             | `admin@admin.com` / `admin`  |
-| **Redis Insight** | `http://localhost:5540`             | -                            |
+| Dịch vụ                | Địa chỉ                                              | Thông tin đăng nhập mặc định |
+| :--------------------- | :--------------------------------------------------- | :--------------------------- |
+| **Web Portal**         | `http://localhost:4200`                              | Đăng nhập / Đăng ký dùng thử |
+| **Tra cứu công khai**  | `http://localhost:4200/lookup/:lookupToken`          | Không cần đăng nhập          |
+| **Kết quả thanh toán** | `http://localhost:4200/payment/success` \| `/cancel` | Trang đích sau Stripe        |
+| **BFF REST API**       | `http://localhost:3300/api/v1`                       | Bearer JWT                   |
+| **Swagger UI**         | `http://localhost:3300/api/v1/docs`                  | -                            |
+| **Grafana**            | `http://localhost:3000`                              | `admin` / `admin`            |
+| **Prometheus**         | `http://localhost:9090`                              | -                            |
+| **Keycloak**           | `http://localhost:8180`                              | `admin` / `admin`            |
+| **pgAdmin**            | `http://localhost:5050`                              | `admin@admin.com` / `admin`  |
+| **Redis Insight**      | `http://localhost:5540`                              | -                            |
 
 ---
 
@@ -346,6 +366,7 @@ POST   /api/v1/product             # Tạo sản phẩm mới
 PATCH  /api/v1/product/:id         # Cập nhật sản phẩm
 DELETE /api/v1/product/:id         # Xóa sản phẩm
 GET    /api/v1/invoice                    # Danh sách hóa đơn (phân trang, lọc trạng thái/tìm kiếm/ngày)
+GET    /api/v1/invoice/summary            # Thống kê tổng quan Dashboard (doanh thu, công nợ, quá hạn, sai sót, đánh giá)
 GET    /api/v1/invoice/feedbacks          # Danh sách đánh giá khách hàng & điểm trung bình (Admin/Accountant)
 GET    /api/v1/invoice/:id                # Chi tiết hóa đơn & link PDF/biên lai
 POST   /api/v1/invoice                    # Tạo hóa đơn (tự đối chiếu giá/VAT từ Product Service & sinh mã INV-YYYYMM-xxxx)
@@ -369,7 +390,8 @@ POST   /api/v1/webhook/stripe             # Nhận sự kiện thanh toán Strip
 # Chạy unit / integration test cho một service
 pnpm nx test product
 
-# Chạy kiểm thử E2E
+# Chạy kiểm thử E2E với dữ liệu và tài khoản tích hợp dành riêng cho test.
+# Lệnh này khởi động cả backend và web, tạo tài khoản, phát hành hóa đơn và kích hoạt gửi mail.
 pnpm nx e2e einvoice-e2e
 
 # Kiểm tra lint cho toàn bộ workspace
