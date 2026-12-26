@@ -1,14 +1,17 @@
 import { CreateCheckoutSessionRequest } from '@common/interfaces/common';
 import { CreateInvoiceTcpRequest } from '@common/interfaces/tcp/invoice';
 import { Invoice, Item } from '@common/schemas/invoice.schema';
+import { lineAmounts } from '@common/utils/invoice-amount';
 
 export const calculateInvoiceTotals = (items: Item[]) => {
-  const vatAmount = Number(
-    items.reduce((acc, item) => acc + item.unitPrice * item.quantity * (item.vatRate / 100), 0).toFixed(2),
-  );
-  const totalAmount = Number(items.reduce((acc, item) => acc + item.total, 0).toFixed(2));
-
-  return { vatAmount, totalAmount };
+  let vat = 0;
+  let total = 0;
+  for (const item of items) {
+    const amounts = lineAmounts(item.unitPrice, item.quantity, item.vatRate);
+    vat += amounts.vatCents;
+    total += amounts.totalCents;
+  }
+  return { vatAmount: vat / 100, totalAmount: total / 100 };
 };
 
 export const invoiceRequestMapping = (data: CreateInvoiceTcpRequest): Partial<Invoice> => {
@@ -27,6 +30,7 @@ export const invoiceRequestMapping = (data: CreateInvoiceTcpRequest): Partial<In
 export const createCheckoutSessionMapping = (invoice: Invoice): CreateCheckoutSessionRequest => {
   return {
     invoiceId: invoice.id,
+    lookupToken: invoice.lookupToken,
     clientEmail: invoice.client.email,
     lineItems: invoice.items.map((item) => ({
       name: item.quantity > 1 ? `${item.name} (x${item.quantity})` : item.name,

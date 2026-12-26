@@ -5,6 +5,7 @@ import {
   CreateInvoiceTcpRequest,
   GetInvoiceFeedbacksTcpRequest,
   GetInvoicesTcpRequest,
+  InvoicePaidTcpRequest,
   PublicInvoiceTcpResponse,
   SendInvoiceTcpReq,
 } from '@common/interfaces/tcp/invoice';
@@ -15,6 +16,7 @@ import {
   UpdateInvoiceRequestDto,
 } from '@common/interfaces/gateway/invoice';
 import { calculateInvoiceTotals, createCheckoutSessionMapping } from '../mappers';
+import { lineAmounts } from '@common/utils/invoice-amount';
 import { DISPUTE_STATUS, INVOICE_STATUS } from '@common/constants/enum/invoice.enum';
 import { ERROR_CODE } from '@common/constants/enum/error-code.enum';
 import { TCP_SERVICES } from '@common/configuration/tcp.config';
@@ -28,6 +30,9 @@ import { ProductTcpResponse } from '@common/interfaces/tcp/product';
 import { PaymentService } from '../../payment/services/payment.service';
 import { KafkaService } from '@common/kafka/kafka.service';
 import { InvoiceDisputedPayload, InvoicePaidPayload, InvoiceSentPayload } from '@common/interfaces/queue/invoice';
+
+const payable = [INVOICE_STATUS.SENT, INVOICE_STATUS.OVERDUE];
+const MIN_USD_CHECKOUT_CENTS = 50;
 
 @Injectable()
 export class InvoiceService {
@@ -71,11 +76,19 @@ export class InvoiceService {
       throw new NotFoundException(ERROR_CODE.INVOICE_NOT_FOUND);
     }
 
-    if (invoice.status === INVOICE_STATUS.SENT && invoice.dueDate && invoice.dueDate < new Date()) {
-      return this.invoiceRepository.updateById(id, { status: INVOICE_STATUS.OVERDUE });
-    }
+    return this.refreshDueStatus(invoice);
+  }
 
-    return invoice;
+  private async refreshDueStatus(invoice: Invoice): Promise<Invoice> {
+    if (invoice.status !== INVOICE_STATUS.SENT || !invoice.dueDate || invoice.dueDate >= new Date()) {
+      return invoice;
+    }
+    const updated = await this.invoiceRepository.updateById(
+      invoice.id,
+      { status: INVOICE_STATUS.OVERDUE },
+      { status: INVOICE_STATUS.SENT },
+    );
+    return updated || this.getById(invoice.id);
   }
 
   async updateById(id: string, data: UpdateInvoiceRequestDto) {
@@ -96,7 +109,7 @@ export class InvoiceService {
     }
 
     if (data.dueDate !== undefined) {
-      updateData.dueDate = new Date(data.dueDate);
+      updateData.dueDate = data.dueDate ? new Date(data.dueDate) : null;
     }
 
     if (data.items) {
@@ -107,7 +120,9 @@ export class InvoiceService {
       updateData.totalAmount = totalAmount;
     }
 
-    return this.invoiceRepository.updateById(id, updateData);
+    const updated = await this.invoiceRepository.updateById(id, updateData, { status: INVOICE_STATUS.CREATED });
+    if (!updated) throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_UPDATED);
+    return updated;
   }
 
   async cancelById(id: string) {
@@ -117,7 +132,14 @@ export class InvoiceService {
       throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_CANCELLED);
     }
 
-    return this.invoiceRepository.updateById(id, { status: INVOICE_STATUS.CANCELLED });
+    if (invoice.paymentLink) await this.expireCurrentCheckout(invoice);
+    const updated = await this.invoiceRepository.updateById(
+      id,
+      { status: INVOICE_STATUS.CANCELLED },
+      { status: { $in: [INVOICE_STATUS.CREATED, ...payable] }, paymentLink: invoice.paymentLink ?? null },
+    );
+    if (!updated) throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_CANCELLED);
+    return updated;
   }
 
   async deleteById(id: string) {
@@ -127,7 +149,9 @@ export class InvoiceService {
       throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_DELETED);
     }
 
-    await this.invoiceRepository.deleteById(id);
+    if (!(await this.invoiceRepository.deleteById(id))) {
+      throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_DELETED);
+    }
   }
 
   async sendById(params: SendInvoiceTcpReq) {
@@ -140,27 +164,36 @@ export class InvoiceService {
     }
 
     if (!invoice.lookupToken) {
-      invoice = await this.invoiceRepository.updateById(invoiceId, {
-        lookupToken: randomBytes(24).toString('hex'),
-      });
+      invoice = await this.invoiceRepository.updateById(
+        invoiceId,
+        { lookupToken: randomBytes(24).toString('hex') },
+        { status: INVOICE_STATUS.CREATED, lookupToken: null },
+      );
+      if (!invoice) throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_SENT);
     }
 
-    const pdfBase64 = await this.generatorInvoicePdf(invoice);
-
-    const fileUrl = await this.uploadFile({ fileBase64: pdfBase64, fileName: `invoice-${invoiceId}` });
-
-    const checkoutData = await this.paymentService.createCheckoutSession(createCheckoutSessionMapping(invoice));
-
-    await this.invoiceRepository.updateById(invoiceId, {
-      status: INVOICE_STATUS.SENT,
-      supervisorId: new ObjectId(userId),
-      fileUrl,
-      paymentLink: checkoutData.url,
+    const paymentLink = await this.withNewCheckout(invoice, async ({ url, sessionId }) => {
+      // Render the issued status without persisting it until all resources are ready.
+      invoice.status = invoice.dueDate && invoice.dueDate < new Date() ? INVOICE_STATUS.OVERDUE : INVOICE_STATUS.SENT;
+      const pdfBase64 = await this.generatorInvoicePdf(invoice);
+      const fileUrl = await this.uploadFile({ fileBase64: pdfBase64, fileName: `invoice-${invoiceId}` });
+      const sent = await this.invoiceRepository.updateById(
+        invoiceId,
+        {
+          status: invoice.status,
+          supervisorId: new ObjectId(userId),
+          fileUrl,
+          paymentLink: url,
+          checkoutSessionId: sessionId,
+        },
+        { status: INVOICE_STATUS.CREATED, updatedAt: invoice.updatedAt },
+      );
+      if (!sent) throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_SENT);
     });
 
     this.kafkaClient.emit<InvoiceSentPayload>('invoice-sent', {
       id: invoiceId,
-      paymentLink: checkoutData.url,
+      paymentLink,
     });
   }
 
@@ -176,12 +209,45 @@ export class InvoiceService {
       throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_PAID);
     }
 
-    const checkoutData = await this.paymentService.createCheckoutSession(createCheckoutSessionMapping(invoice));
-    await this.invoiceRepository.updateById(invoice.id, {
-      paymentLink: checkoutData.url,
+    const paymentLink = await this.withNewCheckout(invoice, async ({ url, sessionId }) => {
+      if (invoice.paymentLink) await this.expireCurrentCheckout(invoice);
+      const updated = await this.invoiceRepository.updateById(
+        invoice.id,
+        { paymentLink: url, checkoutSessionId: sessionId },
+        { status: { $in: payable }, paymentLink: invoice.paymentLink ?? null },
+      );
+      if (!updated) throw new BadRequestException(ERROR_CODE.INVOICE_CAN_NOT_BE_PAID);
     });
+    return { paymentLink };
+  }
 
-    return { paymentLink: checkoutData.url };
+  private async withNewCheckout(
+    invoice: Invoice,
+    persist: (checkout: { url: string; sessionId: string }) => Promise<void>,
+  ): Promise<string> {
+    const amountCents = Math.round(invoice.totalAmount * 100);
+    if (!Number.isSafeInteger(amountCents) || amountCents < MIN_USD_CHECKOUT_CENTS) {
+      throw new BadRequestException('Số tiền thanh toán qua Stripe phải từ 0,50 USD.');
+    }
+
+    const checkout = await this.paymentService.createCheckoutSession(createCheckoutSessionMapping(invoice));
+    try {
+      await persist(checkout);
+      return checkout.url;
+    } catch (error) {
+      // A failed PDF, upload or conditional write must not leave a payable session.
+      try {
+        await this.paymentService.expireCheckoutSession(checkout.sessionId);
+      } catch {
+        this.logger.error(`Failed to expire unused checkout for invoice ${invoice.id}`);
+      }
+      throw error;
+    }
+  }
+
+  private async expireCurrentCheckout(invoice: Invoice) {
+    const sessionId = await this.invoiceRepository.getCheckoutSessionId(invoice.id, invoice.paymentLink);
+    if (sessionId) await this.paymentService.expireCheckoutSession(sessionId);
   }
 
   async createDispute(lookupToken: string, data: CreateInvoiceDisputeRequestDto): Promise<PublicInvoiceTcpResponse> {
@@ -203,7 +269,12 @@ export class InvoiceService {
       createdAt: new Date(),
     };
 
-    const updated = await this.invoiceRepository.updateById(invoice.id, { dispute });
+    const updated = await this.invoiceRepository.updateById(
+      invoice.id,
+      { dispute },
+      { status: { $in: [...payable, INVOICE_STATUS.PAID] }, 'dispute.status': { $ne: DISPUTE_STATUS.OPEN } },
+    );
+    if (!updated) throw new BadRequestException(ERROR_CODE.INVOICE_DISPUTE_ALREADY_EXISTS);
 
     this.kafkaClient.emit<InvoiceDisputedPayload>('invoice-disputed', {
       id: invoice.id,
@@ -232,7 +303,13 @@ export class InvoiceService {
       resolvedAt: new Date(),
     };
 
-    return this.invoiceRepository.updateById(id, { dispute: updatedDispute });
+    const updated = await this.invoiceRepository.updateById(
+      id,
+      { dispute: updatedDispute },
+      { 'dispute.status': DISPUTE_STATUS.OPEN, 'dispute.createdAt': invoice.dispute.createdAt },
+    );
+    if (!updated) throw new BadRequestException(ERROR_CODE.INVOICE_DISPUTE_NOT_FOUND);
+    return updated;
   }
 
   async createFeedback(lookupToken: string, data: CreateInvoiceFeedbackRequestDto): Promise<PublicInvoiceTcpResponse> {
@@ -253,12 +330,22 @@ export class InvoiceService {
       createdAt: new Date(),
     };
 
-    const updated = await this.invoiceRepository.updateById(invoice.id, { feedback });
+    const updated = await this.invoiceRepository.updateById(
+      invoice.id,
+      { feedback },
+      { status: { $in: [...payable, INVOICE_STATUS.PAID] }, feedback: null },
+    );
+    if (!updated) throw new BadRequestException(ERROR_CODE.INVOICE_FEEDBACK_ALREADY_EXISTS);
     return this.toPublicInvoice(updated);
   }
 
   getFeedbacks(query: GetInvoiceFeedbacksTcpRequest) {
     return this.invoiceRepository.findFeedbacks(query);
+  }
+
+  async getSummary() {
+    await this.invoiceRepository.markOverdueInvoices();
+    return this.invoiceRepository.getSummary();
   }
 
   private async findPublicInvoiceByToken(lookupToken: string): Promise<Invoice> {
@@ -267,11 +354,7 @@ export class InvoiceService {
       throw new NotFoundException(ERROR_CODE.INVOICE_NOT_FOUND);
     }
 
-    if (invoice.status === INVOICE_STATUS.SENT && invoice.dueDate && invoice.dueDate < new Date()) {
-      return this.invoiceRepository.updateById(invoice.id, { status: INVOICE_STATUS.OVERDUE });
-    }
-
-    return invoice;
+    return this.refreshDueStatus(invoice);
   }
 
   private toPublicInvoice(invoice: Invoice): PublicInvoiceTcpResponse {
@@ -289,7 +372,7 @@ export class InvoiceService {
       paidAt: invoice.paidAt,
       fileUrl: invoice.fileUrl,
       receiptUrl: invoice.receiptUrl,
-      paymentLink: invoice.paymentLink,
+      paymentLink: payable.includes(invoice.status) ? invoice.paymentLink : undefined,
       dispute: invoice.dispute,
       feedback: invoice.feedback,
       createdAt: invoice.createdAt,
@@ -315,9 +398,7 @@ export class InvoiceService {
 
       const unitPrice = product.price;
       const vatRate = product.vatRate;
-      const subtotal = unitPrice * item.quantity;
-      const vat = Number((subtotal * (vatRate / 100)).toFixed(2));
-      const total = Number((subtotal + vat).toFixed(2));
+      const { totalCents } = lineAmounts(unitPrice, item.quantity, vatRate);
 
       return {
         productId: String(product.id),
@@ -325,7 +406,7 @@ export class InvoiceService {
         quantity: item.quantity,
         unitPrice,
         vatRate,
-        total,
+        total: totalCents / 100,
       };
     });
   }
@@ -354,16 +435,26 @@ export class InvoiceService {
     );
   }
 
-  async updateInvoicePaid(invoiceId: string) {
+  async updateInvoicePaid({ invoiceId, amountCents, currency }: InvoicePaidTcpRequest) {
     const invoice = await this.getById(invoiceId);
     if (invoice.status === INVOICE_STATUS.PAID) {
       return invoice;
     }
 
-    let paidInvoice = await this.invoiceRepository.updateById(invoiceId, {
-      status: INVOICE_STATUS.PAID,
-      paidAt: new Date(),
-    });
+    if (
+      !payable.includes(invoice.status) ||
+      currency !== 'usd' ||
+      amountCents !== Math.round(invoice.totalAmount * 100)
+    ) {
+      this.logger.warn(`Payment requires reconciliation for invoice ${invoiceId}`);
+      return invoice;
+    }
+    let paidInvoice = await this.invoiceRepository.updateById(
+      invoiceId,
+      { status: INVOICE_STATUS.PAID, paidAt: new Date() },
+      { status: { $in: payable }, totalAmount: invoice.totalAmount },
+    );
+    if (!paidInvoice) return this.getById(invoiceId);
 
     try {
       const receiptBase64 = await this.generatorInvoicePdf(paidInvoice);

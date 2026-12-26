@@ -14,6 +14,8 @@ import {
   GetInvoicesTcpRequest,
   InvoiceFeedbackListTcpResponse,
   InvoiceListTcpResponse,
+  InvoicePaidTcpRequest,
+  InvoiceSummaryTcpResponse,
   InvoiceTcpResponse,
   PublicInvoiceTcpResponse,
   PublicPaymentLinkTcpResponse,
@@ -49,6 +51,13 @@ export class InvoiceController {
     const result = await this.invoiceService.getFeedbacks(query);
 
     return Response.success<InvoiceFeedbackListTcpResponse>(result);
+  }
+
+  @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.GET_SUMMARY)
+  async getSummary(): Promise<Response<InvoiceSummaryTcpResponse>> {
+    const result = await this.invoiceService.getSummary();
+
+    return Response.success<InvoiceSummaryTcpResponse>(result);
   }
 
   @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.GET_BY_LOOKUP_TOKEN)
@@ -120,8 +129,8 @@ export class InvoiceController {
   }
 
   @MessagePattern(TCP_REQUEST_MESSAGE.INVOICE.UPDATE_INVOICE_PAID)
-  async updateInvoicePaid(@RequestParams() invoiceId: string): Promise<Response<string>> {
-    await this.invoiceService.updateInvoicePaid(invoiceId);
+  async updateInvoicePaid(@RequestParams() payment: InvoicePaidTcpRequest): Promise<Response<string>> {
+    await this.invoiceService.updateInvoicePaid(payment);
     return Response.success<string>(HTTP_MESSAGE.UPDATED);
   }
 
