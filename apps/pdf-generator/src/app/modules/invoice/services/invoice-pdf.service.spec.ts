@@ -10,7 +10,7 @@ describe('InvoicePdfService', () => {
       generatePdfFromEjs: jest.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
     } as unknown as PdfService;
     const mockConfigService = {
-      get: jest.fn().mockReturnValue('http://localhost:3300/api/v1/public/invoice/'),
+      get: jest.fn().mockReturnValue('http://localhost:4200/lookup/'),
     } as unknown as ConfigService;
 
     const service = new InvoicePdfService(mockPdfService, mockConfigService);
@@ -30,7 +30,7 @@ describe('InvoicePdfService', () => {
     expect(mockPdfService.generatePdfFromEjs).toHaveBeenCalledWith(
       expect.stringContaining('invoice.template.ejs'),
       expect.objectContaining({
-        lookupUrl: 'http://localhost:3300/api/v1/public/invoice/token123',
+        lookupUrl: 'http://localhost:4200/lookup/token123',
         qrCodeDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
       }),
     );

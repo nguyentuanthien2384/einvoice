@@ -8,7 +8,7 @@ module.exports = async function () {
   console.log('\nSetting up...\n');
 
   const host = process.env.HOST ?? 'localhost';
-  const ports = [process.env.PORT ? Number(process.env.PORT) : 3300, 3201, 3202, 3203, 3204, 3205, 3206, 5100, 5101];
+  const ports = [Number(process.env.PORT) || 3300, 3201, 3202, 3203, 3204, 3205, 3206, 5100, 5101, 4200];
   await Promise.all(ports.map((port) => waitForPortOpen(port, { host })));
 
   // Hint: Use `globalThis` to pass variables to global teardown.

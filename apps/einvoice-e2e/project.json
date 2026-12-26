@@ -19,7 +19,8 @@
         "user-access:serve",
         "mail:serve",
         "media:serve",
-        "pdf-generator:serve"
+        "pdf-generator:serve",
+        "web:serve"
       ]
     }
   }

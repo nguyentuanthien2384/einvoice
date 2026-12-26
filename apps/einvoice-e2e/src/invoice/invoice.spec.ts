@@ -5,6 +5,7 @@ import {
   InvoiceFeedbackListResponseDto,
   InvoiceListResponseDto,
   InvoiceResponseDto,
+  InvoiceSummaryResponseDto,
   PublicInvoiceResponseDto,
   PublicPaymentLinkResponseDto,
 } from '@common/interfaces/gateway/invoice';
@@ -56,6 +57,21 @@ describe('E-Invoice Full API E2E (HTTP)', () => {
     refreshToken = refreshRes.data.data.refreshToken;
   }, 15000);
 
+  it('checks health, the web proxy, invalid webhook signatures and input validation', async () => {
+    for (const check of ['startup', 'liveness', 'readiness']) {
+      expect((await axios.get(`/health/${check}`)).status).toBe(200);
+    }
+    expect((await axios.get('http://localhost:4200/api/v1/health/startup')).status).toBe(200);
+    await expect(axios.post('/webhook/stripe', {})).rejects.toMatchObject({ response: { status: 400 } });
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    const product = { sku: 'invalid', name: 'invalid', unit: 'pcs', price: 10, vatRate: 10 };
+    for (const invalid of [{ price: -1 }, { vatRate: 101 }]) {
+      await expect(axios.post('/product', { ...product, ...invalid }, { headers })).rejects.toMatchObject({
+        response: { status: 400 },
+      });
+    }
+  }, 15000);
+
   it('should support product CRUD endpoints', async () => {
     const unique = Date.now();
     const createRes = await axios.post<{ data: ProductResponseDto }>(
@@ -94,12 +110,40 @@ describe('E-Invoice Full API E2E (HTTP)', () => {
     expect(updateRes.data.data.price).toBe(120);
   }, 15000);
 
+  it('assigns unique numbers to concurrent drafts and includes the full end date in filters', async () => {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    const name = `Concurrent-${Date.now()}`;
+    const payload = {
+      client: { name, email: 'batch@example.com', address: 'Test' },
+      items: [{ productId: String(createdProductId), quantity: 1 }],
+      dueDate: new Date().toISOString(),
+    };
+    const drafts = await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const res = await axios.post<{ data: InvoiceResponseDto }>('/invoice', payload, { headers });
+        return res.data.data;
+      }),
+    );
+    try {
+      expect(new Set(drafts.map((d) => d.invoiceNumber)).size).toBe(drafts.length);
+      const res = await axios.get<{ data: InvoiceListResponseDto }>('/invoice', {
+        headers,
+        params: { search: name, toDate: new Date().toISOString().slice(0, 10) },
+      });
+      expect(res.data.data.total).toBe(drafts.length);
+      const patch = await axios.patch(`/invoice/${drafts[0].id}`, { dueDate: null }, { headers });
+      expect(patch.data.data.dueDate).toBeNull();
+    } finally {
+      await Promise.all(drafts.map((draft) => axios.delete(`/invoice/${draft.id}`, { headers })));
+    }
+  }, 15000);
+
   it('should create invoice with server-side calculation, filter, update, send, cancel, and delete', async () => {
     const authHeaders = { Authorization: `Bearer ${accessToken}` };
     const createPayload: CreateInvoiceRequestDto = {
       client: {
         name: 'Client A',
-        email: 'vebacod587@lawior.com',
+        email: 'invoice-e2e@example.com',
         address: '123 St',
         taxCode: '0312345678',
       },
@@ -204,11 +248,17 @@ describe('E-Invoice Full API E2E (HTTP)', () => {
     expect(resolveRes.data.data.dispute?.resolutionNote).toBe('Đã xác nhận và điều chỉnh');
 
     // Public feedback & internal feedback summary
-    const feedbackRes = await axios.post<{ data: PublicInvoiceResponseDto }>(
-      `/public/invoice/${invoice.lookupToken}/feedback`,
-      { rating: 5, comment: 'Dịch vụ nhanh chóng' },
+    const feedbackAttempts = await Promise.all(
+      Array.from({ length: 3 }, () =>
+        axios.post<{ data: PublicInvoiceResponseDto }>(
+          `/public/invoice/${invoice.lookupToken}/feedback`,
+          { rating: 5, comment: 'Dịch vụ nhanh chóng' },
+          { validateStatus: (status) => status === 201 || status === 400 },
+        ),
+      ),
     );
-    expect(feedbackRes.status).toBe(201);
+    expect(feedbackAttempts.map((r) => r.status).sort()).toEqual([201, 400, 400]);
+    const feedbackRes = feedbackAttempts.find((r) => r.status === 201);
     expect(feedbackRes.data.data.feedback?.rating).toBe(5);
 
     await expect(axios.post(`/public/invoice/${invoice.lookupToken}/feedback`, { rating: 4 })).rejects.toMatchObject({
@@ -221,6 +271,41 @@ describe('E-Invoice Full API E2E (HTTP)', () => {
     expect(feedbackListRes.status).toBe(200);
     expect(feedbackListRes.data.data.items.some((item) => item.invoiceId === invoice.id)).toBe(true);
     expect(feedbackListRes.data.data.averageRating).toBeGreaterThan(0);
+
+    // Dashboard summary statistics
+    const summaryRes = await axios.get<{ data: InvoiceSummaryResponseDto }>('/invoice/summary', {
+      headers: authHeaders,
+    });
+    expect(summaryRes.status).toBe(200);
+    expect(summaryRes.data.data.totalInvoices).toBeGreaterThanOrEqual(1);
+    expect(summaryRes.data.data.statusCounts).toEqual(
+      expect.objectContaining({
+        created: expect.any(Number),
+        sent: expect.any(Number),
+        paid: expect.any(Number),
+        overdue: expect.any(Number),
+        cancelled: expect.any(Number),
+      }),
+    );
+    expect(summaryRes.data.data.totalFeedbacks).toBeGreaterThanOrEqual(1);
+    expect(summaryRes.data.data.averageRating).toBeGreaterThan(0);
+
+    // Next.js Web Portal routes (port 4200)
+    const portalRes = await axios.get<string>('http://localhost:4200');
+    expect(portalRes.status).toBe(200);
+    expect(portalRes.data).toContain('E-Invoice Portal');
+
+    const lookupPageRes = await axios.get<string>(`http://localhost:4200/lookup/${invoice.lookupToken}`);
+    expect(lookupPageRes.status).toBe(200);
+    expect(lookupPageRes.data).toContain('Tra cứu hóa đơn');
+
+    const paymentSuccessRes = await axios.get<string>('http://localhost:4200/payment/success');
+    expect(paymentSuccessRes.status).toBe(200);
+    expect(paymentSuccessRes.data).toContain('Thanh toán hóa đơn thành công');
+
+    const paymentCancelRes = await axios.get<string>('http://localhost:4200/payment/cancel');
+    expect(paymentCancelRes.status).toBe(200);
+    expect(paymentCancelRes.data).toContain('Thanh toán đã bị hủy');
 
     // Draft cancel flow
     const cancelDraftRes = await axios.post<{ data: InvoiceResponseDto }>('/invoice', createPayload, {
@@ -246,4 +331,12 @@ describe('E-Invoice Full API E2E (HTTP)', () => {
       response: { status: 404 },
     });
   }, 30000);
+
+  it('deletes the test product after issuing the invoice', async () => {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    expect((await axios.delete(`/product/${createdProductId}`, { headers })).status).toBe(200);
+    await expect(axios.get(`/product/${createdProductId}`, { headers })).rejects.toMatchObject({
+      response: { status: 404 },
+    });
+  });
 });
