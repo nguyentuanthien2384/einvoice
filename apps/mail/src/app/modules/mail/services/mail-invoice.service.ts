@@ -111,8 +111,7 @@ export class MailInvoiceService {
     }
 
     const baseUrl = (
-      this.configService.get<string>('APP_CONFIG.PUBLIC_INVOICE_BASE_URL') ||
-      'http://localhost:3300/api/v1/public/invoice'
+      this.configService.get<string>('APP_CONFIG.PUBLIC_INVOICE_BASE_URL') || 'http://localhost:4200/lookup'
     ).replace(/\/+$/, '');
 
     return `${baseUrl}/${lookupToken}`;

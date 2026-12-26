@@ -11,11 +11,10 @@ export class InvoicePdfService {
 
   async generateInvoicePdf(invoice: Invoice): Promise<Uint8Array<ArrayBufferLike>> {
     const templatePath = path.join(__dirname, 'templates', 'invoice.template.ejs');
-    const subtotal = invoice.items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+    const subtotal = invoice.totalAmount - invoice.vatAmount;
 
     const baseUrl = (
-      this.configService.get<string>('APP_CONFIG.PUBLIC_INVOICE_BASE_URL') ||
-      'http://localhost:3300/api/v1/public/invoice'
+      this.configService.get<string>('APP_CONFIG.PUBLIC_INVOICE_BASE_URL') || 'http://localhost:4200/lookup'
     ).replace(/\/+$/, '');
     const lookupUrl = invoice.lookupToken ? `${baseUrl}/${invoice.lookupToken}` : undefined;
     const qrCodeDataUrl = lookupUrl ? await QRCode.toDataURL(lookupUrl, { width: 120, margin: 1 }) : undefined;
